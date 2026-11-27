@@ -176,7 +176,11 @@ const MORE = {
       '<button class="btn full" id="cSave" style="margin-top:8px">' + t('save') + '</button></div>' +
       '<div class="box"><h3>' + t('users') + '</h3><div id="ul">' + t('loading') + '</div></div>' +
       '<div class="box"><h3>' + t('contacts') + '</h3><button class="btn sec full" id="syc">' + t('syncContacts') + '</button><div id="cl" style="margin-top:10px"></div>' +
-      '<a style="font-size:13px" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/' + esc(c.SSID) + '/edit">→ ' + t('dataSheet') + ' (tab DanhBa)</a></div>';
+      '<a style="font-size:13px" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/' + esc(c.SSID) + '/edit">→ ' + t('dataSheet') + ' (tab DanhBa)</a></div>' +
+      '<div class="box" style="border-color:var(--red)"><h3 style="color:var(--redD)">' + t('clearTitle') + '</h3><p style="font-size:13px;color:var(--mut);margin:0 0 8px">' + t('clearHint') + '</p>' +
+      '<label class="ck"><input type="checkbox" id="clF"> ' + t('clearFiles') + '</label>' +
+      '<label class="lbl" for="clT" style="margin-top:8px">' + t('clearType') + '</label><input class="inp" id="clT" autocomplete="off" autocapitalize="characters" placeholder="XOA">' +
+      '<button class="btn red full" id="clB" style="margin-top:10px">' + t('clearBtn') + '</button></div>';
     view.innerHTML = h;
     bindLang(view, () => shell());
     $('#lo').onclick = () => doLogout();
@@ -201,6 +205,15 @@ const MORE = {
         } catch (e) { toast(e.message, 1); }
       };
       $('#syc').onclick = async () => { try { const r = await api('syncContacts'); S.contacts = await api('contacts'); toast('+' + r.add); this.contacts(); } catch (e) { toast(e.message, 1); } };
+      $('#clB').onclick = async () => {
+        if ($('#clT').value.trim().toUpperCase() !== 'XOA') return toast(t('clearType'), 1);
+        if (!(await ask('<b style="color:var(--redD)">' + t('clearBtn') + '?</b><br>' + t('clearHint'), t('clearBtn')))) return;
+        try {
+          const r = await api('clearAll', 'XOA', $('#clF').checked);
+          toast(t('clearDone') + ': ' + r.rows + ' ' + t('nPhieu') + (r.folders ? ' · ' + r.folders + ' folder' : ''));
+          $('#clT').value = ''; await loadRows();
+        } catch (e) { toast(e.message, 1); }
+      };
       this.users(); this.contacts();
     }
   },

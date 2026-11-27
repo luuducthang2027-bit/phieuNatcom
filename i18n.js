@@ -1,6 +1,8 @@
 /* Ngôn ngữ: vi – Tiếng Việt, en – English, ht – Kreyòl ayisyen */
 const I18N = {
 vi: {
+  tkShort: 'TK', nnShort: 'NN', legend: 'TK = Phiếu thủ kho · NN = Người nhận trả', layoutRow: 'Dòng', layoutCard: 'Thẻ',
+  clearTitle: 'Xóa toàn bộ dữ liệu (chạy thử)', clearHint: 'Xóa hết phiếu và dấu tích để làm lại từ đầu. Giữ lại người dùng, cài đặt, danh bạ.', clearFiles: 'Xóa cả thư mục file ảnh/PDF theo tháng trên Drive', clearType: 'Gõ XOA để xác nhận', clearBtn: 'Xóa toàn bộ', clearDone: 'Đã xóa',
   appName: 'Phiếu xuất nhập', appSub: 'Kế toán kiểm tra phiếu vật lý', autosave: 'Tự lưu Google Sheet khi tích',
   login: 'Đăng nhập', register: 'Đăng ký', user: 'Tên đăng nhập', pass: 'Mật khẩu', pass2: 'Nhập lại mật khẩu', fullName: 'Họ tên',
   phone: 'Số WhatsApp', haveAcc: 'Đã có tài khoản? Đăng nhập', noAcc: 'Chưa có tài khoản? Đăng ký', regDone: 'Đã đăng ký. Chờ admin cấp quyền rồi đăng nhập.',
@@ -37,6 +39,8 @@ vi: {
   waGreet: 'Chào', waBodyTK: 'Phòng Kế toán nhắc: còn {n} phiếu chưa nộp bản gốc của thủ kho:', waBodyNN: 'Phòng Kế toán nhắc: còn {n} phiếu chưa trả bản có chữ ký người nhận:', waEnd: 'Vui lòng gửi về Phòng Kế toán sớm. Cảm ơn!', waLate: 'trễ'
 },
 en: {
+  tkShort: 'SK', nnShort: 'RC', legend: 'SK = Storekeeper copy · RC = Receiver copy', layoutRow: 'Rows', layoutCard: 'Cards',
+  clearTitle: 'Delete all data (testing)', clearHint: 'Deletes all slips and ticks to start over. Users, settings and contacts are kept.', clearFiles: 'Also delete the monthly photo/PDF folders on Drive', clearType: 'Type XOA to confirm', clearBtn: 'Delete all', clearDone: 'Deleted',
   appName: 'Stock slips', appSub: 'Accounting checks original slips', autosave: 'Auto-saves to Google Sheet',
   login: 'Sign in', register: 'Register', user: 'Username', pass: 'Password', pass2: 'Repeat password', fullName: 'Full name',
   phone: 'WhatsApp number', haveAcc: 'Have an account? Sign in', noAcc: 'No account? Register', regDone: 'Registered. Wait for the admin to grant access, then sign in.',
@@ -73,6 +77,8 @@ en: {
   waGreet: 'Hello', waBodyTK: 'Accounting reminder: {n} slip(s) still missing the storekeeper original:', waBodyNN: 'Accounting reminder: {n} slip(s) still missing the copy signed by the receiver:', waEnd: 'Please send them to Accounting soon. Thank you!', waLate: 'late'
 },
 ht: {
+  tkShort: 'MG', nnShort: 'RS', legend: 'MG = Kopi magazinye · RS = Kopi moun ki resevwa', layoutRow: 'Liy', layoutCard: 'Kat',
+  clearTitle: 'Efase tout done (tès)', clearHint: 'Efase tout fich ak tcheke pou rekòmanse. Itilizatè, paramèt ak kontak rete.', clearFiles: 'Efase dosye foto/PDF chak mwa sou Drive tou', clearType: 'Tape XOA pou konfime', clearBtn: 'Efase tout', clearDone: 'Efase',
   appName: 'Fich antre/soti', appSub: 'Kontablite tcheke fich orijinal yo', autosave: 'Anrejistre otomatik nan Google Sheet',
   login: 'Konekte', register: 'Enskri', user: 'Non itilizatè', pass: 'Modpas', pass2: 'Repete modpas', fullName: 'Non konplè',
   phone: 'Nimewo WhatsApp', haveAcc: 'Ou gen kont? Konekte', noAcc: 'Ou pa gen kont? Enskri', regDone: 'Enskripsyon fèt. Tann admin bay aksè, apre sa konekte.',

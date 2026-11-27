@@ -4,7 +4,7 @@ const S = {
   lang: localStorage.getItem('pxn_lang') || 'vi',
   token: sessionStorage.getItem('pxn_token') || '',
   me: null, cfg: null, rows: [], byId: {}, contacts: [],
-  from: '', to: '', q: '', f: 'all', show: 60, view: 'tick', lastAct: Date.now()
+  from: '', to: '', q: '', f: 'all', show: 80, layout: localStorage.getItem('pxn_layout') || 'row', view: 'tick', lastAct: Date.now()
 };
 const $ = (s, el) => (el || document).querySelector(s);
 const $$ = (s, el) => Array.from((el || document).querySelectorAll(s));
@@ -239,11 +239,13 @@ function renderTick() {
     '<div><label class="lbl" for="dt">' + t('to') + '</label><input class="inp" type="date" id="dt" value="' + S.to + '"></div></div>' +
     '<div class="chips" id="dchips">' + [['today', t('today')], ['d7', t('d7')], ['thisM', t('thisM')], ['lastM', t('lastM')]].map(c => '<button class="chip" data-d="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
     '<div class="chips" id="fchips">' + [['all', t('all')], ['X', t('X')], ['N', t('N')], ['B', t('B')], ['missing', t('missing')], ['late', t('late')], ['done', t('done')]].map(c => '<button class="chip' + (S.f === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
-    '<div class="count" id="cnt"></div><div class="list" id="list"></div>';
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><div><div class="count" id="cnt" style="margin:0"></div><div class="legend">' + t('legend') + '</div></div>' +
+    '<div class="tabs" style="margin:0;flex:none;width:auto"><button data-lay="row" class="' + (S.layout === 'row' ? 'on' : '') + '">' + t('layoutRow') + '</button><button data-lay="card" class="' + (S.layout === 'card' ? 'on' : '') + '">' + t('layoutCard') + '</button></div></div>' +
+    '<div id="list"></div>';
   let tm;
-  $('#q').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { S.q = e.target.value; S.show = 60; renderList(); }, 120); };
+  $('#q').oninput = (e) => { clearTimeout(tm); tm = setTimeout(() => { S.q = e.target.value; S.show = 80; renderList(); }, 120); };
   $('#q').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
-  const setRange = () => { S.from = $('#df').value; S.to = $('#dt').value; S.show = 60; loadRows(); };
+  const setRange = () => { S.from = $('#df').value; S.to = $('#dt').value; S.show = 80; loadRows(); };
   $('#df').onchange = setRange; $('#dt').onchange = setRange;
   $$('[data-d]').forEach(b => b.onclick = () => {
     const d = new Date(), k = b.dataset.d;
@@ -253,7 +255,8 @@ function renderTick() {
     if (k === 'lastM') { $('#df').value = ymd(new Date(d.getFullYear(), d.getMonth() - 1, 1)); $('#dt').value = ymd(new Date(d.getFullYear(), d.getMonth(), 0)); }
     setRange();
   });
-  $$('[data-f]').forEach(b => b.onclick = () => { S.f = b.dataset.f; S.show = 60; $$('[data-f]').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
+  $$('[data-lay]').forEach(b => b.onclick = () => { S.layout = b.dataset.lay; localStorage.setItem('pxn_layout', S.layout); $$('[data-lay]').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
+  $$('[data-f]').forEach(b => b.onclick = () => { S.f = b.dataset.f; S.show = 80; $$('[data-f]').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
   renderList();
 }
 function filtered() {
@@ -287,12 +290,28 @@ function cardHtml(r) {
     '<div class="meta">' + esc(from) + ' → ' + esc(to) + ' · ' + dmy(r.ngay) + '</div>' + statusHtml(r) +
     '<div class="tg">' + tbHtml(r, 'tk') + tbHtml(r, 'nn') + '</div></div>';
 }
+const ST_COLOR = { du: 'var(--green)', cho: '#E0A93B', thieuTK: 'var(--red)', quaTK: 'var(--red)', quaNN: 'var(--red)' };
+function miniHtml(r, which) {
+  if (which === 'nn' && !r.need) return '<button class="mini na" disabled aria-label="' + esc(t('nnSlip') + ': ' + t('notNeed')) + '"><b>–</b><small>' + t('nnShort') + '</small></button>';
+  const on = !!r[which], lb = which === 'tk' ? t('tkSlip') : t('nnSlip');
+  return '<button class="mini' + (on ? ' on' : '') + '" data-tick="' + which + '" data-id="' + esc(r.id) + '"' + (canEdit() ? '' : ' disabled') +
+    ' aria-label="' + esc(lb + ': ' + (on ? t('has') : t('notYet'))) + '" title="' + esc(lb + (on ? ' · ' + dmy(r[which]) + ' · ' + r[which + 'By'] : '')) + '"><b>' + (on ? '✓' : '○') + '</b><small>' + (which === 'tk' ? t('tkShort') : t('nnShort')) + '</small></button>';
+}
+function rowHtml(r) {
+  const to = r.loai === 'X' ? (r.nguoiNhan || r.khoNhan) : (r.loai === 'B' ? r.nnTen || r.khoNhan : r.khoNhan);
+  const late = r.late ? ' · ' + r.days + 'd' : '';
+  return '<div class="rowl" data-card="' + esc(r.id) + '"><button class="info" data-open="' + esc(r.id) + '" aria-label="' + esc(t('detail') + ' ' + r.id) + '">' +
+    '<span class="sd" style="background:' + ST_COLOR[r.st] + '"></span><span class="id">' + esc(r.id) + '</span><span class="badge b' + r.loai + '">' + t(r.loai) + '</span>' +
+    '<span class="m">' + dmy(r.ngay).slice(0, 5) + late + ' · ' + esc(to) + '</span></button>' + miniHtml(r, 'tk') + miniHtml(r, 'nn') + '</div>';
+}
+function itemHtml(r) { return S.layout === 'row' ? rowHtml(r) : cardHtml(r); }
 function renderList() {
   const el = $('#list'); if (!el) return;
+  el.className = S.layout === 'row' ? 'rows' : 'list';
   const list = filtered();
   $('#cnt').textContent = list.length + ' ' + t('nPhieu') + (S.q ? ' · "' + S.q + '"' : '');
-  el.innerHTML = list.length ? list.slice(0, S.show).map(cardHtml).join('') : '<div class="box" style="text-align:center;color:var(--mut);font-size:14px;grid-column:1/-1">' + t('noData') + '</div>';
-  if (list.length > S.show) el.insertAdjacentHTML('beforeend', '<button class="btn ghost more" id="more" style="grid-column:1/-1">' + t('showMore') + ' (' + (list.length - S.show) + ')</button>');
+  el.innerHTML = list.length ? list.slice(0, S.show).map(itemHtml).join('') : '<div class="box" style="text-align:center;color:var(--mut);font-size:14px;grid-column:1/-1">' + t('noData') + '</div>';
+  if (list.length > S.show) el.insertAdjacentHTML('beforeend', '<button class="btn ghost more" id="more" style="grid-column:1/-1;margin:10px auto">' + t('showMore') + ' (' + (list.length - S.show) + ')</button>');
   const mb = $('#more'); if (mb) mb.onclick = () => { S.show += 100; renderList(); };
   bindCards(el);
 }
@@ -300,12 +319,13 @@ function bindCards(el) {
   $$('[data-tick]', el).forEach(b => b.onclick = () => toggleTick(b.dataset.id, b.dataset.tick));
   $$('[data-open]', el).forEach(a => a.onclick = (e) => { e.preventDefault(); openDetail(a.dataset.open); });
 }
+
 function updateRow(o) {
   const r = S.byId[o.id];
   if (r) { Object.assign(r, o); calc(r); }
   renderStats();
   const card = document.querySelector('[data-card="' + CSS.escape(o.id) + '"]');
-  if (card && r) { card.outerHTML = cardHtml(r); bindCards($('[data-card="' + CSS.escape(o.id) + '"]').parentElement); }
+  if (card && r) { card.outerHTML = itemHtml(r); bindCards($('[data-card="' + CSS.escape(o.id) + '"]').parentElement); }
 }
 async function toggleTick(id, which, meta) {
   if (!canEdit()) return toast(t('noPerm'), 1);

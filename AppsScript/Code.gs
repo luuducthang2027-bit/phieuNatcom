@@ -58,7 +58,7 @@ var ROLE_FN = {
   list: 'xem', get: 'xem', getMany: 'xem', contacts: 'xem', config: 'xem',
   tick: 'ketoan', tickMany: 'ketoan', saveNote: 'ketoan', upload: 'ketoan', ocr: 'ketoan',
   importPhieu: 'ketoan', syncBB: 'ketoan', logRemind: 'ketoan',
-  users: 'admin', setUser: 'admin', resetPass: 'admin', setConfig: 'admin', syncContacts: 'admin'
+  users: 'admin', setUser: 'admin', clearAll: 'admin', resetPass: 'admin', setConfig: 'admin', syncContacts: 'admin'
 };
 var RANK = { cho: 0, xem: 1, ketoan: 2, admin: 3 };
 function FN_() {
@@ -66,7 +66,7 @@ function FN_() {
     setLang: setLang_, list: list_, get: get_, getMany: getMany_, contacts: contacts_, config: config_,
     tick: tick_, tickMany: tickMany_, saveNote: saveNote_, upload: upload_, ocr: ocr_, importPhieu: importPhieu_,
     syncBB: syncBB_, logRemind: logRemind_, users: users_, setUser: setUser_, resetPass: resetPass_,
-    setConfig: setConfig_, syncContacts: syncContacts_ };
+    setConfig: setConfig_, syncContacts: syncContacts_, clearAll: clearAll_ };
 }
 
 function api_(b) {
@@ -513,6 +513,22 @@ function syncContactsInner_() {
 function logRemind_(s, ten, phone, ids) {
   log_(s.user, 'nhacWhatsApp', '', ten + ' (' + phone + '): ' + (ids || []).join(', '));
   return true;
+}
+
+/* Admin xóa toàn bộ dữ liệu phiếu (dùng khi chạy thử). Giữ lại người dùng, cài đặt, danh bạ. */
+function clearAll_(s, confirm, withFiles) {
+  if (String(confirm || '').trim().toUpperCase() !== 'XOA') throw new Error('Gõ XOA để xác nhận');
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sh = phieuSheet_(), n = sh.getLastRow(), rows = Math.max(0, n - 1), files = 0;
+    if (rows) sh.getRange(2, 1, rows, COLS.length).clearContent();
+    if (withFiles) {
+      var it = DriveApp.getFolderById(cfg_().FOLDER_ID).getFolders();
+      while (it.hasNext()) { var f = it.next(); if (/^\d{4}-\d{2}$/.test(f.getName())) { f.setTrashed(true); files++; } }
+    }
+    log_(s.user, 'xoaToanBo', '', rows + ' phiếu' + (withFiles ? ', ' + files + ' thư mục file' : ''));
+    return { rows: rows, folders: files };
+  } finally { lock.releaseLock(); }
 }
 
 /* Chạy tay 1 lần trong Apps Script để cấp quyền (Drive, Sheet). */

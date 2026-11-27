@@ -56,6 +56,18 @@ a{color:var(--blue)}
 .tb.on{background:#E7F5EE;border:1.5px solid var(--green);color:var(--greenD)}
 .tb.na{background:#F4F6F9;border:1.5px solid #E3E8EE;color:#8A94A3;cursor:default}
 .more{margin:12px auto;display:block}
+.rows{display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rowl{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 10px;border-bottom:1px solid #EEF1F4;min-height:54px}
+.rowl:last-child{border-bottom:none}
+.rowl .info{flex:1;min-width:0;display:flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;overflow:hidden;background:none;border:none;padding:0;text-align:left;height:44px}
+.rowl .info .id{font-size:13px;font-weight:700}
+.rowl .info .m{font-size:12px;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.rowl .sd{width:9px;height:9px;border-radius:5px;flex:none}
+.mini{flex:none;width:46px;height:44px;border-radius:9px;border:1.5px dashed #AEB8C4;background:#fff;color:#3A4552;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:0}
+.mini b{font-size:15px}.mini small{font-size:10px;font-weight:700}
+.mini.on{background:#E7F5EE;border:1.5px solid var(--green);color:var(--greenD)}
+.mini.na{background:#F4F6F9;border:1.5px solid #E3E8EE;color:#AEB8C4;cursor:default}
+.legend{font-size:11px;color:var(--mut)}
 .btn{height:46px;padding:0 16px;border-radius:12px;border:none;background:var(--blue);color:#fff;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .btn.sec{background:#fff;color:var(--blue);border:1.5px solid var(--blue)}
 .btn.ghost{background:#fff;color:#3A4552;border:1.5px solid #C9D1DB}
@@ -145,6 +157,7 @@ table.t td{padding:8px;border-bottom:1px solid #EEF1F4}
   .nav{display:none}
   .view{padding-bottom:30px}
   .list{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+  .rowl .info .id{font-size:14px}.rowl .info .m{font-size:13px}
   .toast{bottom:24px}
   .sheetBg{align-items:center}
   .sheet{border-radius:18px}
