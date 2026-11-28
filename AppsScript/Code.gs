@@ -16,6 +16,8 @@ var CFG_DEFAULT = {
   BB_CONTACT_TAB: 'BenNhan',
   HAN_TK: '2',        // số ngày thủ kho phải nộp phiếu
   HAN_NN: '6',        // số ngày tối đa người nhận trả phiếu
+  HAN_BB: '2',        // số ngày thủ kho phải có biên bản bàn giao cho phiếu xuất
+  BB_EXCLUDE: 'Mất an toàn|_Lost|Khuyến mại|promotion', // lý do xuất KHÔNG cần biên bản (ngăn bằng |)
   CAN_NN_X: '1',      // phiếu xuất cần bản người nhận trả
   CAN_NN_N: '0',      // phiếu nhập chỉ cần bản thủ kho
   CAN_NN_B: '1',      // biên bản cần bản người nhận
@@ -25,10 +27,11 @@ var CFG_DEFAULT = {
 
 var COLS = ['id', 'loai', 'ngay', 'khoXuat', 'khoNhan', 'cnTK', 'cnNN', 'nguoiNhan', 'nguoiTao', 'lyDo',
   'soDong', 'canNN', 'tk', 'tkBy', 'tkAt', 'nn', 'nnBy', 'nnAt', 'tkFile', 'nnFile', 'ocr', 'chk',
-  'ghiChu', 'viTri', 'dc', 'tkTen', 'tkPhone', 'nnTen', 'nnPhone', 'capNhat', 'hang'];
+  'ghiChu', 'viTri', 'dc', 'tkTen', 'tkPhone', 'nnTen', 'nnPhone', 'capNhat',
+  'bb', 'bbMode', 'bbBy', 'bbAt', 'canBB', 'hang'];   // bbMode: dc | goiY | tay | khong
 var C = {}; COLS.forEach(function (c, i) { C[c] = i; });
 // cột do kế toán nhập – import lại KHÔNG ghi đè
-var KEEP = ['tk', 'tkBy', 'tkAt', 'nn', 'nnBy', 'nnAt', 'tkFile', 'nnFile', 'ocr', 'chk', 'ghiChu', 'viTri'];
+var KEEP = ['tk', 'tkBy', 'tkAt', 'nn', 'nnBy', 'nnAt', 'tkFile', 'nnFile', 'ocr', 'chk', 'ghiChu', 'viTri', 'bb', 'bbMode', 'bbBy', 'bbAt'];
 var USER_COLS = ['user', 'ten', 'hash', 'salt', 'role', 'phone', 'lang', 'taoLuc', 'dangNhapCuoi'];
 var CONTACT_COLS = ['chiNhanh', 'ten', 'vaiTro', 'phone', 'lang', 'chinh'];
 var TZ = 'America/Port-au-Prince';
@@ -56,7 +59,7 @@ var ROLE_FN = {
   // fn: vai trò tối thiểu   (xem < ketoan < admin)
   me: 'xem', logout: 'xem', changePass: 'xem', setLang: 'xem',
   list: 'xem', get: 'xem', getMany: 'xem', contacts: 'xem', config: 'xem',
-  tick: 'ketoan', tickMany: 'ketoan', saveNote: 'ketoan', upload: 'ketoan', ocr: 'ketoan',
+  tick: 'ketoan', tickMany: 'ketoan', linkBB: 'ketoan', matchBB: 'ketoan', saveNote: 'ketoan', upload: 'ketoan', ocr: 'ketoan',
   importPhieu: 'ketoan', syncBB: 'ketoan', logRemind: 'ketoan',
   users: 'admin', setUser: 'admin', clearAll: 'admin', resetPass: 'admin', setConfig: 'admin', syncContacts: 'admin'
 };
@@ -66,7 +69,7 @@ function FN_() {
     setLang: setLang_, list: list_, get: get_, getMany: getMany_, contacts: contacts_, config: config_,
     tick: tick_, tickMany: tickMany_, saveNote: saveNote_, upload: upload_, ocr: ocr_, importPhieu: importPhieu_,
     syncBB: syncBB_, logRemind: logRemind_, users: users_, setUser: setUser_, resetPass: resetPass_,
-    setConfig: setConfig_, syncContacts: syncContacts_, clearAll: clearAll_ };
+    setConfig: setConfig_, syncContacts: syncContacts_, clearAll: clearAll_, linkBB: linkBB_, matchBB: matchBB_ };
 }
 
 function api_(b) {
@@ -117,7 +120,7 @@ function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:
 function today_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'); }
 
 function ensureSetup_() {
-  if (props_().getProperty('SETUP_V1')) return;
+  if (props_().getProperty('SETUP_V1')) { migrate_(); return; }
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     if (props_().getProperty('SETUP_V1')) return;
@@ -135,10 +138,29 @@ function ensureSetup_() {
     sheet_('DanhBa', CONTACT_COLS);
     sheet_('Log', ['luc', 'user', 'hanhDong', 'phieu', 'chiTiet']);
     props_().setProperty('SETUP_V1', '1');
+    props_().setProperty('SETUP_V2', '1');
     try { syncContactsInner_(); } catch (e) {}
   } finally { lock.releaseLock(); }
 }
 var CFG_MEMO = null;
+/* Nâng cấp sheet cũ: chèn các cột biên bản trước cột hàng hóa */
+function migrate_() {
+  if (props_().getProperty('SETUP_V2')) return;
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (props_().getProperty('SETUP_V2')) return;
+    var sh = phieuSheet_(), head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getDisplayValues()[0];
+    if (head.indexOf('bb') < 0) {
+      var hi = head.indexOf('hang');
+      if (hi >= 0) sh.insertColumnsBefore(hi + 1, 5);
+      sh.getRange(1, 1, 1, COLS.length).setValues([COLS]);
+    }
+    var cf = sheet_('Config', ['key', 'value', 'ghiChu']), have = {};
+    rows_(cf, 1).forEach(function (r) { have[r[0]] = 1; });
+    ['HAN_BB', 'BB_EXCLUDE'].forEach(function (k) { if (!have[k]) cf.appendRow([k, CFG_DEFAULT[k], '']); });
+    props_().setProperty('SETUP_V2', '1');
+  } finally { lock.releaseLock(); }
+}
 function cfg_() {
   if (CFG_MEMO) return CFG_MEMO;
   var c = {}; Object.keys(CFG_DEFAULT).forEach(function (k) { c[k] = CFG_DEFAULT[k]; });
@@ -241,7 +263,7 @@ function resetPass_(s, user, newP) {
 function config_(s) {
   var c = cfg_();
   return { HAN_TK: +c.HAN_TK, HAN_NN: +c.HAN_NN, CAN_NN: { X: c.CAN_NN_X === '1', N: c.CAN_NN_N === '1', B: c.CAN_NN_B === '1' },
-    IDLE_MIN: +c.IDLE_MIN, FOLDER_ID: c.FOLDER_ID, BB_SHEET_ID: c.BB_SHEET_ID, BB_TAB: c.BB_TAB,
+    IDLE_MIN: +c.IDLE_MIN, HAN_BB: +c.HAN_BB, BB_EXCLUDE: c.BB_EXCLUDE, FOLDER_ID: c.FOLDER_ID, BB_SHEET_ID: c.BB_SHEET_ID, BB_TAB: c.BB_TAB,
     SSID: ss_().getId(), SHARE_LINK: c.SHARE_LINK };
 }
 function setConfig_(s, obj) {
@@ -253,6 +275,7 @@ function setConfig_(s, obj) {
   });
   CFG_MEMO = null;
   log_(s.user, 'caiDat', '', JSON.stringify(obj));
+  if (obj && obj.hasOwnProperty('BB_EXCLUDE')) matchBB_(s);
   return config_(s);
 }
 
@@ -325,7 +348,8 @@ function importPhieu_(s, list, nguon) {
       sh.getRange(2, 1, data.length, COLS.length).setNumberFormat('@').setValues(data);
     }
     log_(s.user, 'import', '', (nguon || '') + ': +' + add + ' mới, ' + upd + ' cập nhật');
-    return { add: add, upd: upd, total: data.length };
+    var mb = matchBBInner_(sh, data);
+    return { add: add, upd: upd, total: data.length, bbKhop: mb.dc, bbGoiY: mb.goiY, bbNo: mb.no };
   } finally { lock.releaseLock(); }
 }
 
@@ -427,6 +451,79 @@ function findCodes_(text) {
   var re = /P\s?[NX]\s?K\s?[A-Z]{2,4}\s?(?:_\s?[A-Z0-9]{2,6})?\s?\/\s?\d{2}\s?\/\s?\d{6}/g, m, out = {};
   while ((m = re.exec(t))) out[m[0].replace(/\s+/g, '')] = 1;
   return Object.keys(out);
+}
+
+/* ---------------- Đối chiếu phiếu xuất ↔ biên bản bàn giao ----------------
+   1) Khớp số DC (vd 2026_386887) giữa diễn giải phiếu xuất và cột DC biên bản  -> 'dc'
+   2) Gợi ý: cùng mã hàng, ngày biên bản trong khoảng -2..+15 ngày, cùng chi nhánh nhận -> 'goiY'
+   Phiếu kế toán đã gán tay ('tay') hoặc đánh dấu không cần ('khong') thì giữ nguyên. */
+function dcNums_(t) { var m = String(t || '').match(/\d{4}_\d{5,7}/g); return m || []; }
+function dayNum_(d) { var m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : 0; }
+function matchBBInner_(sh, data) {
+  var cfg = cfg_(), ex = String(cfg.BB_EXCLUDE || '').split('|').map(function (x) { return x.trim().toLowerCase(); }).filter(String);
+  var bbs = [], byDc = {};
+  data.forEach(function (r) {
+    if (r[C.loai] !== 'B') return;
+    var codes = {}; try { JSON.parse(r[C.hang] || '[]').forEach(function (h) { if (h[0]) codes[String(h[0]).trim()] = 1; }); } catch (e) {}
+    var b = { id: r[0], day: dayNum_(r[C.ngay]), cn: r[C.cnNN], codes: codes };
+    bbs.push(b);
+    dcNums_(r[C.dc]).forEach(function (d) { (byDc[d] = byDc[d] || []).push(b.id); });
+  });
+  var st = { dc: 0, goiY: 0, no: 0 }, t = now_();
+  data.forEach(function (r) {
+    if (r[C.loai] !== 'X') { r[C.canBB] = ''; return; }
+    var ly = String(r[C.lyDo] || '').toLowerCase();
+    r[C.canBB] = ex.some(function (k) { return ly.indexOf(k) >= 0; }) ? '0' : '1';
+    var mode = r[C.bbMode];
+    if (mode === 'tay' || mode === 'khong') return;
+    if (r[C.canBB] !== '1') { r[C.bb] = ''; r[C.bbMode] = ''; return; }
+    var hit = {}; dcNums_(r[C.dc]).forEach(function (d) { (byDc[d] || []).forEach(function (id) { hit[id] = 1; }); });
+    var ids = Object.keys(hit);
+    if (ids.length) { r[C.bb] = ids.join(', '); r[C.bbMode] = 'dc'; if (mode !== 'dc') { r[C.bbBy] = 'auto'; r[C.bbAt] = t; } st.dc++; return; }
+    var codes = []; try { JSON.parse(r[C.hang] || '[]').forEach(function (h) { if (h[0]) codes.push(String(h[0]).trim()); }); } catch (e) {}
+    var day = dayNum_(r[C.ngay]), best = null, bestS = 0;
+    if (codes.length) bbs.forEach(function (b) {
+      if (b.day < day - 2 || b.day > day + 15) return;
+      var n = 0; codes.forEach(function (c) { if (b.codes[c]) n++; });
+      if (!n) return;
+      var sc = n / codes.length + (b.cn && b.cn === r[C.cnNN] ? 0.3 : 0) - Math.abs(b.day - day) * 0.01;
+      if (sc > bestS) { bestS = sc; best = b; }
+    });
+    if (best && bestS >= 0.5) { r[C.bb] = best.id; r[C.bbMode] = 'goiY'; st.goiY++; }
+    else { r[C.bb] = ''; r[C.bbMode] = ''; st.no++; }
+  });
+  var a = C.bb + 1, n = C.canBB - C.bb + 1;
+  if (data.length) sh.getRange(2, a, data.length, n).setValues(data.map(function (r) { return r.slice(C.bb, C.canBB + 1); }));
+  return st;
+}
+function matchBB_(s) {
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try { var sh = phieuSheet_(), n = sh.getLastRow(); if (n < 2) return { dc: 0, goiY: 0, no: 0 };
+    return matchBBInner_(sh, sh.getRange(2, 1, n - 1, COLS.length).getDisplayValues());
+  } finally { lock.releaseLock(); }
+}
+/* Kế toán gán biên bản cho phiếu xuất. mode: 'tay' (gán số BB) | 'khong' (không cần) | 'xacNhan' (chấp nhận gợi ý) | '' (trả về tự động) */
+function linkBB_(s, id, mode, bbIds) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = phieuSheet_(), row = findRow_(sh, id);
+    if (!row) throw new Error('Không tìm thấy phiếu ' + id);
+    var r = sh.getRange(row, 1, 1, COLS.length - 1).getDisplayValues()[0];
+    if (mode === 'tay') {
+      var ids = String(bbIds || '').split(/[,;\s]+/).filter(String).map(function (x) { x = x.toUpperCase().replace(/^BB-?/, ''); return 'BB-' + (/^\d+$/.test(x) ? ('000' + x).slice(-Math.max(4, x.length)) : x); });
+      ids.forEach(function (b) { if (!findRow_(sh, b)) throw new Error('Không có biên bản ' + b + ' (bấm Đồng bộ biên bản trước)'); });
+      if (!ids.length) throw new Error('Nhập số biên bản');
+      r[C.bb] = ids.join(', '); r[C.bbMode] = 'tay';
+    } else if (mode === 'xacNhan') { if (!r[C.bb]) throw new Error('Không có gợi ý'); r[C.bbMode] = 'tay'; }
+    else if (mode === 'khong') { r[C.bb] = ''; r[C.bbMode] = 'khong'; }
+    else { r[C.bb] = ''; r[C.bbMode] = ''; }
+    r[C.bbBy] = s.user; r[C.bbAt] = now_();
+    sh.getRange(row, C.bb + 1, 1, 4).setValues([r.slice(C.bb, C.bb + 4)]);
+    log_(s.user, 'bienBan_' + (mode || 'auto'), id, r[C.bb]);
+  } finally { lock.releaseLock(); }
+  if (!mode) matchBB_(s);
+  var sh2 = phieuSheet_(), row2 = findRow_(sh2, id);
+  return rowObj_(sh2.getRange(row2, 1, 1, COLS.length - 1).getDisplayValues()[0].concat(['']), false);
 }
 
 /* ---------------- Biên bản (Google Sheet Handover of asset) ---------------- */

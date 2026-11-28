@@ -213,6 +213,11 @@ function calc(o) {
   o.done = !!o.tk && (!o.need || !!o.nn);
   o.st = o.done ? 'du' : (!o.tk ? (o.lateTK ? 'quaTK' : 'thieuTK') : (o.lateNN ? 'quaNN' : 'cho'));
   o.late = o.lateTK || o.nnMissingLate;
+  o.needBB = o.loai === 'X' && o.canBB === '1' && o.bbMode !== 'khong';
+  o.hasBB = o.needBB && (o.bbMode === 'dc' || o.bbMode === 'tay');
+  o.sugBB = o.needBB && o.bbMode === 'goiY';
+  o.oweBB = o.needBB && !o.hasBB;
+  o.lateBB = o.oweBB && o.days > ((S.cfg && S.cfg.HAN_BB) || 2);
   o._s = norm([o.id, o.khoXuat, o.khoNhan, o.nguoiNhan, o.nguoiTao, o.tkTen, o.nnTen, o.dc].join(' '));
   return o;
 }
@@ -238,7 +243,7 @@ function renderTick() {
     '<div class="dates"><div><label class="lbl" for="df">' + t('from') + '</label><input class="inp" type="date" id="df" value="' + S.from + '"></div>' +
     '<div><label class="lbl" for="dt">' + t('to') + '</label><input class="inp" type="date" id="dt" value="' + S.to + '"></div></div>' +
     '<div class="chips" id="dchips">' + [['today', t('today')], ['d7', t('d7')], ['thisM', t('thisM')], ['lastM', t('lastM')]].map(c => '<button class="chip" data-d="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
-    '<div class="chips" id="fchips">' + [['all', t('all')], ['X', t('X')], ['N', t('N')], ['B', t('B')], ['missing', t('missing')], ['late', t('late')], ['done', t('done')]].map(c => '<button class="chip' + (S.f === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
+    '<div class="chips" id="fchips">' + [['all', t('all')], ['X', t('X')], ['N', t('N')], ['B', t('B')], ['missing', t('missing')], ['late', t('late')], ['nobb', t('noBB')], ['done', t('done')]].map(c => '<button class="chip' + (S.f === c[0] ? ' on' : '') + '" data-f="' + c[0] + '">' + c[1] + '</button>').join('') + '</div>' +
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0"><div><div class="count" id="cnt" style="margin:0"></div><div class="legend">' + t('legend') + '</div></div>' +
     '<div class="tabs" style="margin:0;flex:none;width:auto"><button data-lay="row" class="' + (S.layout === 'row' ? 'on' : '') + '">' + t('layoutRow') + '</button><button data-lay="card" class="' + (S.layout === 'card' ? 'on' : '') + '">' + t('layoutCard') + '</button></div></div>' +
     '<div id="list"></div>';
@@ -266,6 +271,7 @@ function filtered() {
     else if (S.f === 'missing') { if (r.done) return false; }
     else if (S.f === 'late') { if (!r.late) return false; }
     else if (S.f === 'done') { if (!r.done) return false; }
+    else if (S.f === 'nobb') { if (!r.oweBB) return false; }
     if (!q) return true;
     if (/^\d+$/.test(q)) return r.id.replace(/\D/g, '').endsWith(q) || r._s.includes(q);
     return q.split(/\s+/).every(w => r._s.includes(w));
@@ -287,7 +293,7 @@ function cardHtml(r) {
   const from = r.loai === 'N' ? (r.khoXuat || r.nguoiTao) : (r.khoXuat || r.tkTen);
   return '<div class="card" data-card="' + esc(r.id) + '"><div class="h"><div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="id">' + esc(r.id) + '</span><span class="badge b' + r.loai + '">' + t(r.loai) + '</span></div>' +
     '<a href="#" data-open="' + esc(r.id) + '" style="font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap">' + t('detail') + '</a></div>' +
-    '<div class="meta">' + esc(from) + ' → ' + esc(to) + ' · ' + dmy(r.ngay) + '</div>' + statusHtml(r) +
+    '<div class="meta">' + esc(from) + ' → ' + esc(to) + ' · ' + dmy(r.ngay) + ' ' + bbTag(r) + '</div>' + statusHtml(r) +
     '<div class="tg">' + tbHtml(r, 'tk') + tbHtml(r, 'nn') + '</div></div>';
 }
 const ST_COLOR = { du: 'var(--green)', cho: '#E0A93B', thieuTK: 'var(--red)', quaTK: 'var(--red)', quaNN: 'var(--red)' };
@@ -301,8 +307,12 @@ function rowHtml(r) {
   const to = r.loai === 'X' ? (r.nguoiNhan || r.khoNhan) : (r.loai === 'B' ? r.nnTen || r.khoNhan : r.khoNhan);
   const late = r.late ? ' · ' + r.days + 'd' : '';
   return '<div class="rowl" data-card="' + esc(r.id) + '"><button class="info" data-open="' + esc(r.id) + '" aria-label="' + esc(t('detail') + ' ' + r.id) + '">' +
-    '<span class="sd" style="background:' + ST_COLOR[r.st] + '"></span><span class="id">' + esc(r.id) + '</span><span class="badge b' + r.loai + '">' + t(r.loai) + '</span>' +
+    '<span class="sd" style="background:' + ST_COLOR[r.st] + '"></span><span class="id">' + esc(r.id) + '</span><span class="badge b' + r.loai + '">' + t(r.loai) + '</span>' + bbTag(r) +
     '<span class="m">' + dmy(r.ngay).slice(0, 5) + late + ' · ' + esc(to) + '</span></button>' + miniHtml(r, 'tk') + miniHtml(r, 'nn') + '</div>';
+}
+function bbTag(r) {
+  if (!r.oweBB) return '';
+  return '<span class="badge" title="' + esc(r.sugBB ? t('bbSuggest') : t('bbMissing')) + '" style="background:' + (r.sugBB ? 'var(--amberBg);color:#8A5A00' : 'var(--redBg);color:var(--redD)') + '">' + t('noBB') + '</span>';
 }
 function itemHtml(r) { return S.layout === 'row' ? rowHtml(r) : cardHtml(r); }
 function renderList() {
@@ -381,12 +391,13 @@ async function openDetail(id) {
     '<div class="box"><div class="kv">' +
     [['khoXuat', r.khoXuat], ['khoNhan', r.khoNhan], ['nguoiNhan', r.nguoiNhan || r.nnTen], ['nguoiTao', r.nguoiTao], ['lyDo', r.lyDo], ['dc', r.dc]]
       .filter(x => x[1]).map(x => '<span>' + t(x[0]) + '</span><span>' + esc(x[1]) + '</span>').join('') + '</div></div>' +
-    '<div class="box"><h3>' + t('goods') + ' (' + hang.length + ')</h3><div class="items">' +
+    bbSec(r) + '<div class="box"><h3>' + t('goods') + ' (' + hang.length + ')</h3><div class="items">' +
     hang.slice(0, 80).map(h => '<div><span>' + esc(h[1]) + '<small>' + esc(h[0]) + (h[4] ? ' · SN ' + esc(String(h[4]).slice(0, 60)) : '') + '</small></span><b style="white-space:nowrap">' + esc(h[3]) + ' ' + esc(String(h[2]).split('|').pop()) + '</b></div>').join('') + '</div></div>' +
     sec('tk') + sec('nn') +
     '<div class="box"><label class="lbl" for="dnote">' + t('note') + '</label><textarea class="inp" id="dnote" style="height:64px;padding:8px">' + esc(r.ghiChu) + '</textarea>' +
     '<label class="lbl" for="dpos" style="margin-top:8px">' + t('place') + '</label><input class="inp" id="dpos" value="' + esc(r.viTri) + '"></div>';
   $('.sheet', m).insertAdjacentHTML('beforeend', canEdit() ? '<div class="sf"><button class="btn full" id="dsave">' + t('save') + '</button></div>' : '');
+  bindBB(m, id);
   $$('[data-tk2]', m).forEach(b => b.onclick = async () => { await toggleTick(id, b.dataset.tk2, chkMeta(m, b.dataset.tk2)); openDetail(id); });
   $$('[data-cam]', m).forEach(b => b.onclick = () => { closeModal(); CAM.open({ id, which: b.dataset.cam }); });
   $$('[data-att]', m).forEach(b => b.onclick = () => ATT.pick(id, b.dataset.att));
@@ -400,6 +411,33 @@ async function openDetail(id) {
       updateRow(o); toast(t('saved')); closeModal();
     } catch (e) { toast(e.message, 1); sv.disabled = false; }
   };
+}
+function bbSec(r) {
+  if (r.loai !== 'X' || (r.canBB !== '1' && r.bbMode !== 'khong')) return '';
+  const ids = String(r.bb || '').split(/,\s*/).filter(Boolean);
+  let st, col;
+  if (r.bbMode === 'khong') { st = t('bbNotNeed'); col = 'var(--mut)'; }
+  else if (r.hasBB) { st = '✓ ' + t('bbHas') + ' · ' + (r.bbMode === 'dc' ? t('bbByDc') : t('bbByHand')); col = 'var(--greenD)'; }
+  else if (r.sugBB) { st = t('bbSuggest'); col = '#8A5A00'; }
+  else { st = t('bbMissing') + ' · ' + r.days + ' ' + t('days'); col = r.lateBB ? 'var(--red)' : '#8A5A00'; }
+  const ed = canEdit();
+  return '<div class="sec2' + (r.hasBB || r.bbMode === 'khong' ? ' on' : '') + '"><div class="t"><span>' + t('bbTitle') + '</span></div>' +
+    '<div style="font-size:13px;font-weight:600;color:' + col + ';margin-top:6px">' + esc(st) + '</div>' +
+    (ids.length ? '<div class="files">' + ids.map(b => '<a href="#" data-bbopen="' + esc(b) + '">📋 ' + esc(b) + '</a>').join('') + '</div>' : '') +
+    (r.bbBy && r.bbBy !== 'auto' ? '<div style="font-size:11px;color:var(--mut)">' + esc(r.bbBy) + ' · ' + esc(String(r.bbAt).slice(0, 16)) + '</div>' : '') +
+    (ed ? '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">' +
+      (r.sugBB ? '<button class="btn green" style="height:40px;font-size:13px" data-bb="xacNhan">✓ ' + t('bbConfirm') + '</button>' : '') +
+      '<button class="btn ghost" style="height:40px;font-size:13px" data-bb="tay">' + t('bbAssign') + '</button>' +
+      (r.bbMode !== 'khong' ? '<button class="btn ghost" style="height:40px;font-size:13px" data-bb="khong">' + t('bbNoNeedBtn') + '</button>' : '') +
+      (r.bbMode === 'tay' || r.bbMode === 'khong' ? '<button class="btn ghost" style="height:40px;font-size:13px" data-bb="">' + t('bbAuto') + '</button>' : '') + '</div>' : '') + '</div>';
+}
+function bindBB(m, id) {
+  $$('[data-bbopen]', m).forEach(a => a.onclick = (e) => { e.preventDefault(); openDetail(a.dataset.bbopen); });
+  $$('[data-bb]', m).forEach(b => b.onclick = async () => {
+    const mode = b.dataset.bb; let val = '';
+    if (mode === 'tay') { val = prompt(t('bbAssignHint'), (S.byId[id] && S.byId[id].bb) || ''); if (!val) return; }
+    try { const o = await api('linkBB', id, mode, val); updateRow(o); toast(t('saved') + ' · ' + id); openDetail(id); } catch (e) { toast(e.message, 1); }
+  });
 }
 function chkMeta(m, w) {
   const g = (k) => { const el = $('[data-chk="' + w + '_' + k + '"]', m); return el ? el.checked : null; };

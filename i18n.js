@@ -1,6 +1,11 @@
 /* Ngôn ngữ: vi – Tiếng Việt, en – English, ht – Kreyòl ayisyen */
 const I18N = {
 vi: {
+  repNoBB: 'Nợ biên bản', noBB: 'Nợ BB', bbTitle: 'Biên bản bàn giao', bbHas: 'Đã có biên bản', bbSuggest: 'Gợi ý biên bản – cần xác nhận', bbMissing: 'Chưa có biên bản', bbNotNeed: 'Không cần biên bản',
+  bbByDc: 'khớp số DC', bbByHand: 'gán tay', bbConfirm: 'Xác nhận', bbAssign: 'Gán số biên bản', bbAssignHint: 'Nhập số biên bản (vd 0023 hoặc BB-0023; nhiều số cách nhau dấu phẩy)', bbNoNeedBtn: 'Không cần BB', bbAuto: 'Trả về tự động',
+  bbNeed: 'Phiếu xuất cần BB', bbOwe: 'Đang nợ BB', bbLate: 'Quá hạn BB', bbStore: 'Thủ kho xuất', bbSugN: 'Gợi ý chờ xác nhận', hanBB: 'Hạn có biên bản (ngày)', bbExclude: 'Lý do xuất KHÔNG cần biên bản (ngăn bằng |)', rematch: 'Đối chiếu lại biên bản',
+  bbHint2: 'Phiếu xuất được đối chiếu với biên bản theo số DC; nếu không có DC thì tool gợi ý theo mã hàng + ngày + chi nhánh nhận.', oldest: 'lâu nhất',
+  waBodyBB: 'Phòng Kế toán nhắc: còn {n} phiếu xuất chưa có biên bản bàn giao:',
   tkShort: 'TK', nnShort: 'NN', legend: 'TK = Phiếu thủ kho · NN = Người nhận trả', layoutRow: 'Dòng', layoutCard: 'Thẻ',
   clearTitle: 'Xóa toàn bộ dữ liệu (chạy thử)', clearHint: 'Xóa hết phiếu và dấu tích để làm lại từ đầu. Giữ lại người dùng, cài đặt, danh bạ.', clearFiles: 'Xóa cả thư mục file ảnh/PDF theo tháng trên Drive', clearType: 'Gõ XOA để xác nhận', clearBtn: 'Xóa toàn bộ', clearDone: 'Đã xóa',
   appName: 'Phiếu xuất nhập', appSub: 'Kế toán kiểm tra phiếu vật lý', autosave: 'Tự lưu Google Sheet khi tích',
@@ -39,6 +44,11 @@ vi: {
   waGreet: 'Chào', waBodyTK: 'Phòng Kế toán nhắc: còn {n} phiếu chưa nộp bản gốc của thủ kho:', waBodyNN: 'Phòng Kế toán nhắc: còn {n} phiếu chưa trả bản có chữ ký người nhận:', waEnd: 'Vui lòng gửi về Phòng Kế toán sớm. Cảm ơn!', waLate: 'trễ'
 },
 en: {
+  repNoBB: 'Missing handover', noBB: 'No HO', bbTitle: 'Handover certificate', bbHas: 'Handover found', bbSuggest: 'Suggested handover – confirm', bbMissing: 'No handover yet', bbNotNeed: 'Handover not needed',
+  bbByDc: 'DC number match', bbByHand: 'set manually', bbConfirm: 'Confirm', bbAssign: 'Set handover number', bbAssignHint: 'Type handover number (e.g. 0023 or BB-0023; several separated by commas)', bbNoNeedBtn: 'Not needed', bbAuto: 'Back to automatic',
+  bbNeed: 'Out slips needing handover', bbOwe: 'Missing handover', bbLate: 'Handover overdue', bbStore: 'Issuing storekeeper', bbSugN: 'Suggestions to confirm', hanBB: 'Handover deadline (days)', bbExclude: 'Export reasons NOT needing handover (separate with |)', rematch: 'Re-match handovers',
+  bbHint2: 'Out slips are matched to handovers by DC number; without DC the tool suggests by item code + date + receiving branch.', oldest: 'oldest',
+  waBodyBB: 'Accounting reminder: {n} out slip(s) still have no handover certificate:',
   tkShort: 'SK', nnShort: 'RC', legend: 'SK = Storekeeper copy · RC = Receiver copy', layoutRow: 'Rows', layoutCard: 'Cards',
   clearTitle: 'Delete all data (testing)', clearHint: 'Deletes all slips and ticks to start over. Users, settings and contacts are kept.', clearFiles: 'Also delete the monthly photo/PDF folders on Drive', clearType: 'Type XOA to confirm', clearBtn: 'Delete all', clearDone: 'Deleted',
   appName: 'Stock slips', appSub: 'Accounting checks original slips', autosave: 'Auto-saves to Google Sheet',
@@ -77,6 +87,11 @@ en: {
   waGreet: 'Hello', waBodyTK: 'Accounting reminder: {n} slip(s) still missing the storekeeper original:', waBodyNN: 'Accounting reminder: {n} slip(s) still missing the copy signed by the receiver:', waEnd: 'Please send them to Accounting soon. Thank you!', waLate: 'late'
 },
 ht: {
+  repNoBB: 'Remiz ki manke', noBB: 'San remiz', bbTitle: 'Papye remiz', bbHas: 'Gen remiz', bbSuggest: 'Remiz pwopoze – konfime', bbMissing: 'Poko gen remiz', bbNotNeed: 'Pa bezwen remiz',
+  bbByDc: 'menm nimewo DC', bbByHand: 'mete alamen', bbConfirm: 'Konfime', bbAssign: 'Mete nimewo remiz', bbAssignHint: 'Tape nimewo remiz la (egz 0023 oswa BB-0023; plizyè separe ak vigil)', bbNoNeedBtn: 'Pa bezwen', bbAuto: 'Retounen otomatik',
+  bbNeed: 'Fich soti ki bezwen remiz', bbOwe: 'Remiz ki manke', bbLate: 'Remiz an reta', bbStore: 'Magazinye ki fè soti', bbSugN: 'Pwopozisyon pou konfime', hanBB: 'Delè pou remiz (jou)', bbExclude: 'Rezon soti ki PA bezwen remiz (separe ak |)', rematch: 'Rekonpare remiz yo',
+  bbHint2: 'Fich soti yo konpare ak remiz yo dapre nimewo DC; si pa gen DC zouti a pwopoze dapre kòd atik + dat + branch ki resevwa.', oldest: 'pi ansyen',
+  waBodyBB: 'Kontablite ap raple w: gen {n} fich soti ki poko gen papye remiz:',
   tkShort: 'MG', nnShort: 'RS', legend: 'MG = Kopi magazinye · RS = Kopi moun ki resevwa', layoutRow: 'Liy', layoutCard: 'Kat',
   clearTitle: 'Efase tout done (tès)', clearHint: 'Efase tout fich ak tcheke pou rekòmanse. Itilizatè, paramèt ak kontak rete.', clearFiles: 'Efase dosye foto/PDF chak mwa sou Drive tou', clearType: 'Tape XOA pou konfime', clearBtn: 'Efase tout', clearDone: 'Efase',
   appName: 'Fich antre/soti', appSub: 'Kontablite tcheke fich orijinal yo', autosave: 'Anrejistre otomatik nan Google Sheet',
