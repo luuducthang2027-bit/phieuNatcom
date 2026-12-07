@@ -11,6 +11,20 @@ function branchOf(t) {
   if (/NORD|\bNOR\b|NOR_|NOR'S|MADELINE/.test(t)) return 'NOR';
   return '';
 }
+const KHO_FALLBACK = [['NATCOM_ROTATIONAL2', "Natcom Company' recall, Reuse warehouse Stock/Kho thu hồi, tái sử dụng Laplain"], ['NATCOM_KCS', "Natcom Company's KCS, Damaged Stock"],
+  ['NATCOM_BROKEN', "Natcom Company's Broken Stock"], ['NATCOM_NEW', 'Stocks DUMEZ'], ['NATCOM_HO_TOOLS AND OFFICE_ROTATIONAL', "Stock Recall at Head Office Natcom's tool and office"],
+  ['NATCOM_TOOLS AND OFFICE', "Natcom Company's tool and office stock"], ['NATCOM_ROTATIONAL1', "Natcom Company' Reuse Stock"], ['NATCOM_NOC', 'Stocks.NOC\\Kho NOC'],
+  ['NATCOM_ROTATIONAL_NOC', "Natcom Company' recall stock for SOS"], ['NATCOM_HO_TOOLS AND OFFICE', "Head Office Natcom's tool and office stock"]];
+const normKho = (t) => String(t || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+/* Mã kho Dumez NATCOM_ từ tên kho; '' nếu không thuộc kho Dumez */
+function dumezCode(name) {
+  const t = String(name || '').trim(), m = t.match(/^NATCOM_[A-Z0-9_ ]+?(?=\s*[·\-–]|$)/i);
+  if (m) return m[0].trim().toUpperCase();
+  const n = normKho(t), list = (S.kho && S.kho.length) ? S.kho : KHO_FALLBACK;
+  const hit = list.find(k => normKho(k[1]) === n || normKho(k[0]) === n);
+  return hit ? hit[0] : '';
+}
+const khoLabel = (code, name) => code === String(name || '').trim().toUpperCase() ? code : code + ' · ' + name;
 const IMP = {
   dateOf(v) {
     if (v == null || v === '') return '';
@@ -37,25 +51,28 @@ const IMP = {
           ma: col('equipment code'), ten: col('equipment name'), dvt: col('unit'), sl: col('quantity real import') }
       : { id: col('export code'), ngay: col('date out'), kho: col('stock out'), to: col('stock receiver'), grp: col('group receiver'), nn: col('recipient'), tao: col('creator'), lyDo: col('reason'), dc: col('interpretation'),
           ma: col('equipment code'), ten: col('equipment name'), dvt: col('unit'), sl: col('quantity real export') };
-    const map = {}, order = [];
+    const map = {}, order = [], skip = new Set();
     for (let r = h + 1; r < A.length; r++) {
       const row = A[r], id = String(row[I.id] || '').trim();
       if (!isSlipCode(id)) continue;
       let p = map[id];
       if (!p) {
+        if (skip.has(id)) continue;
+        const code = dumezCode(row[I.kho]);
+        if (!code) { skip.add(id); continue; }   // chỉ kho Dumez NATCOM_
         if (kind === 'N') {
-          p = { id, loai: 'N', ngay: this.dateOf(row[I.ngay]), khoNhan: row[I.kho], khoXuat: row[I.from] || '', cnTK: branchOf(row[I.kho]) || 'HQ', cnNN: '',
+          p = { id, loai: 'N', ngay: this.dateOf(row[I.ngay]), khoNhan: khoLabel(code, row[I.kho]), khoXuat: row[I.from] || '', cnTK: code, cnNN: '',
             nguoiTao: row[I.tao], lyDo: row[I.lyDo], dc: row[I.dc], hang: [] };
         } else {
           const to = row[I.to] || row[I.grp] || '';
-          p = { id, loai: 'X', ngay: this.dateOf(row[I.ngay]), khoXuat: row[I.kho], khoNhan: to, cnTK: branchOf(row[I.kho]) || 'HQ', cnNN: branchOf(to) || (to ? 'HQ' : ''),
+          p = { id, loai: 'X', ngay: this.dateOf(row[I.ngay]), khoXuat: khoLabel(code, row[I.kho]), khoNhan: to, cnTK: code, cnNN: (dumezCode(to) ? 'HQ' : branchOf(to)) || (to ? 'HQ' : ''),
             nguoiNhan: row[I.nn], nguoiTao: row[I.tao], lyDo: row[I.lyDo], dc: row[I.dc], hang: [] };
         }
         map[id] = p; order.push(id);
       }
       p.hang.push([String(row[I.ma] || ''), String(row[I.ten] || '').slice(0, 300), String(row[I.dvt] || ''), row[I.sl], '']);
     }
-    return { kind, list: order.map(k => map[k]), lines: A.length - h - 1 };
+    return { kind, list: order.map(k => map[k]), lines: A.length - h - 1, skipped: skip.size };
   },
   async run(files, out) {
     const log = (m) => { out.insertAdjacentHTML('beforeend', '<div style="font-size:13px;margin:4px 0">' + m + '</div>'); };
@@ -68,7 +85,8 @@ const IMP = {
           const res = await api('importPhieu', r.list.slice(i, i + 250), f.name);
           add += res.add; upd += res.upd; last = res;
         }
-        log('✅ <b>' + esc(f.name) + '</b> (' + t(r.kind) + '): ' + r.list.length + ' ' + t('nPhieu') + ' · +' + add + ' ' + t('added') + ', ' + upd + ' ' + t('updated'));
+        log('✅ <b>' + esc(f.name) + '</b> (' + t(r.kind) + '): ' + r.list.length + ' ' + t('nPhieu') + ' · +' + add + ' ' + t('added') + ', ' + upd + ' ' + t('updated') +
+          (r.skipped ? '<br><span style="color:var(--mut)">↷ ' + t('skipNotDumez').replace('{n}', r.skipped) + '</span>' : ''));
         if (r.kind === 'X' && last) log('📋 ' + t('bbTitle') + ': ' + last.bbKhop + ' ' + t('bbByDc') + ' · ' + last.bbGoiY + ' ' + t('bbSugN').toLowerCase() + ' · ' + last.bbNo + ' ' + t('bbMissing').toLowerCase());
       } catch (e) { log('❌ ' + esc(f.name) + ': ' + esc(e.message)); }
     }
@@ -208,7 +226,7 @@ const MORE = {
     const roleName = { admin: t('rAdmin'), ketoan: t('rKT'), xem: t('rXem'), cho: t('rCho'), khoa: t('rKhoa') };
     let h = '<div class="box"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><div><b>' + esc(S.me.ten || S.me.user) + '</b><div style="font-size:12px;color:var(--mut)">' + esc(S.me.user) + ' · ' + roleName[S.me.role] + '</div></div>' +
       '<button class="btn red" id="lo">' + t('logout') + '</button></div><div style="margin-top:12px">' + langBar() + '</div><button class="btn ghost full" id="cp">' + t('changePass') + '</button></div>';
-    if (ed) h += '<div class="box"><h3>' + t('moreImport') + '</h3><p style="font-size:13px;color:var(--mut);margin:0 0 10px">' + t('importHint') + '</p><button class="btn full" id="imp">' + t('pickFiles') + '</button><div id="impOut"></div></div>' +
+    if (ed) h += '<div class="box"><h3>' + t('moreImport') + '</h3><p style="font-size:13px;color:var(--mut);margin:0 0 10px">' + t('importHint') + '</p><p style="font-size:13px;margin:0 0 10px;background:var(--priL);color:var(--priD);padding:8px 10px;border-radius:10px">' + t('dumezNote') + '</p><button class="btn full" id="imp">' + t('pickFiles') + '</button><div id="impOut"></div></div>' +
       '<div class="box"><h3>' + t('bbSync') + '</h3><p style="font-size:13px;color:var(--mut);margin:0 0 10px">' + t('bbHint') + '</p><button class="btn sec full" id="bb">↻ ' + t('bbSync') + '</button><button class="btn ghost full" id="rm" style="margin-top:8px">' + t('rematch') + '</button><div id="bbOut" style="font-size:13px;margin-top:6px"></div></div>';
     h += '<div class="box" style="display:flex;flex-direction:column;gap:8px">' +
       '<a class="btn ghost" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/' + esc(c.SSID) + '/edit">' + t('dataSheet') + '</a>' +
@@ -225,6 +243,8 @@ const MORE = {
       '<div class="box"><h3>' + t('users') + '</h3><div id="ul">' + t('loading') + '</div></div>' +
       '<div class="box"><h3>' + t('contacts') + '</h3><button class="btn sec full" id="syc">' + t('syncContacts') + '</button><div id="cl" style="margin-top:10px"></div>' +
       '<a style="font-size:13px" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/' + esc(c.SSID) + '/edit">→ ' + t('dataSheet') + ' (tab DanhBa)</a></div>' +
+      '<div class="box"><h3>' + t('pruneTitle') + '</h3><p style="font-size:13px;color:var(--mut);margin:0 0 8px">' + t('pruneHint') + '</p>' +
+      '<button class="btn red full" id="prB">' + t('pruneBtn') + '</button></div>' +
       '<div class="box" style="border-color:var(--red)"><h3 style="color:var(--redD)">' + t('clearTitle') + '</h3><p style="font-size:13px;color:var(--mut);margin:0 0 8px">' + t('clearHint') + '</p>' +
       '<label class="ck"><input type="checkbox" id="clF"> ' + t('clearFiles') + '</label>' +
       '<label class="lbl" for="clT" style="margin-top:8px">' + t('clearType') + '</label><input class="inp" id="clT" autocomplete="off" autocapitalize="characters" placeholder="XOA">' +
@@ -258,6 +278,11 @@ const MORE = {
         } catch (e) { toast(e.message, 1); }
       };
       $('#syc').onclick = async () => { try { const r = await api('syncContacts'); S.contacts = await api('contacts'); toast('+' + r.add); this.contacts(); } catch (e) { toast(e.message, 1); } };
+      $('#prB').onclick = async () => {
+        if (!(await ask('<b>' + t('pruneBtn') + '?</b><br>' + t('pruneHint'), t('pruneBtn')))) return;
+        try { const r = await api('pruneNonDumez', 'XOA'); toast(t('pruneDone') + ': ' + r.removed + ' · ' + t('kept') + ' ' + r.kept); await loadRows(); }
+        catch (e) { toast(e.message, 1); }
+      };
       $('#clB').onclick = async () => {
         if ($('#clT').value.trim().toUpperCase() !== 'XOA') return toast(t('clearType'), 1);
         if (!(await ask('<b style="color:var(--redD)">' + t('clearBtn') + '?</b><br>' + t('clearHint'), t('clearBtn')))) return;

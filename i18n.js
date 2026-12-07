@@ -1,6 +1,7 @@
 /* Ngôn ngữ: vi – Tiếng Việt, en – English, ht – Kreyòl ayisyen */
 const I18N = {
 vi: {
+  skipNotDumez: 'bỏ qua {n} phiếu không thuộc kho Dumez (NATCOM_)', dumezNote: 'Chỉ theo dõi phiếu nhập/xuất của kho Dumez có mã NATCOM_ (theo tab MaKho trong sheet Handover).', pruneTitle: 'Xóa phiếu không thuộc kho NATCOM_', pruneHint: 'Xóa các phiếu nhập/xuất của chi nhánh đã import trước khi có bộ lọc. Biên bản giữ nguyên.', pruneBtn: 'Xóa phiếu ngoài kho Dumez', pruneDone: 'Đã xóa', kept: 'giữ lại',
   repNoBB: 'Nợ biên bản', noBB: 'Nợ BB', bbTitle: 'Biên bản bàn giao', bbHas: 'Đã có biên bản', bbSuggest: 'Gợi ý biên bản – cần xác nhận', bbMissing: 'Chưa có biên bản', bbNotNeed: 'Không cần biên bản',
   bbByDc: 'khớp số DC', bbByHand: 'gán tay', bbConfirm: 'Xác nhận', bbAssign: 'Gán số biên bản', bbAssignHint: 'Nhập số biên bản (vd 0023 hoặc BB-0023; nhiều số cách nhau dấu phẩy)', bbNoNeedBtn: 'Không cần BB', bbAuto: 'Trả về tự động',
   bbNeed: 'Phiếu xuất cần BB', bbOwe: 'Đang nợ BB', bbLate: 'Quá hạn BB', bbStore: 'Thủ kho xuất', bbSugN: 'Gợi ý chờ xác nhận', hanBB: 'Hạn có biên bản (ngày)', bbExclude: 'Lý do xuất KHÔNG cần biên bản (ngăn bằng |)', rematch: 'Đối chiếu lại biên bản',
@@ -44,6 +45,7 @@ vi: {
   waGreet: 'Chào', waBodyTK: 'Phòng Kế toán nhắc: còn {n} phiếu chưa nộp bản gốc của thủ kho:', waBodyNN: 'Phòng Kế toán nhắc: còn {n} phiếu chưa trả bản có chữ ký người nhận:', waEnd: 'Vui lòng gửi về Phòng Kế toán sớm. Cảm ơn!', waLate: 'trễ'
 },
 en: {
+  skipNotDumez: 'skipped {n} slips not from Dumez stores (NATCOM_)', dumezNote: 'Only in/out slips of Dumez stores coded NATCOM_ are tracked (from the MaKho tab of the Handover sheet).', pruneTitle: 'Remove slips outside NATCOM_ stores', pruneHint: 'Removes branch in/out slips imported before the filter existed. Handovers are kept.', pruneBtn: 'Remove non-Dumez slips', pruneDone: 'Removed', kept: 'kept',
   repNoBB: 'Missing handover', noBB: 'No HO', bbTitle: 'Handover certificate', bbHas: 'Handover found', bbSuggest: 'Suggested handover – confirm', bbMissing: 'No handover yet', bbNotNeed: 'Handover not needed',
   bbByDc: 'DC number match', bbByHand: 'set manually', bbConfirm: 'Confirm', bbAssign: 'Set handover number', bbAssignHint: 'Type handover number (e.g. 0023 or BB-0023; several separated by commas)', bbNoNeedBtn: 'Not needed', bbAuto: 'Back to automatic',
   bbNeed: 'Out slips needing handover', bbOwe: 'Missing handover', bbLate: 'Handover overdue', bbStore: 'Issuing storekeeper', bbSugN: 'Suggestions to confirm', hanBB: 'Handover deadline (days)', bbExclude: 'Export reasons NOT needing handover (separate with |)', rematch: 'Re-match handovers',
@@ -87,6 +89,7 @@ en: {
   waGreet: 'Hello', waBodyTK: 'Accounting reminder: {n} slip(s) still missing the storekeeper original:', waBodyNN: 'Accounting reminder: {n} slip(s) still missing the copy signed by the receiver:', waEnd: 'Please send them to Accounting soon. Thank you!', waLate: 'late'
 },
 ht: {
+  skipNotDumez: 'sote {n} fich ki pa soti nan depo Dumez (NATCOM_)', dumezNote: 'Se sèlman fich antre/soti depo Dumez ki gen kòd NATCOM_ yo swiv (dapre onglè MaKho nan sheet Handover).', pruneTitle: 'Retire fich ki pa nan depo NATCOM_', pruneHint: 'Retire fich branch yo ki te enpòte anvan filt la. Remiz yo rete.', pruneBtn: 'Retire fich ki pa Dumez', pruneDone: 'Retire', kept: 'rete',
   repNoBB: 'Remiz ki manke', noBB: 'San remiz', bbTitle: 'Papye remiz', bbHas: 'Gen remiz', bbSuggest: 'Remiz pwopoze – konfime', bbMissing: 'Poko gen remiz', bbNotNeed: 'Pa bezwen remiz',
   bbByDc: 'menm nimewo DC', bbByHand: 'mete alamen', bbConfirm: 'Konfime', bbAssign: 'Mete nimewo remiz', bbAssignHint: 'Tape nimewo remiz la (egz 0023 oswa BB-0023; plizyè separe ak vigil)', bbNoNeedBtn: 'Pa bezwen', bbAuto: 'Retounen otomatik',
   bbNeed: 'Fich soti ki bezwen remiz', bbOwe: 'Remiz ki manke', bbLate: 'Remiz an reta', bbStore: 'Magazinye ki fè soti', bbSugN: 'Pwopozisyon pou konfime', hanBB: 'Delè pou remiz (jou)', bbExclude: 'Rezon soti ki PA bezwen remiz (separe ak |)', rematch: 'Rekonpare remiz yo',

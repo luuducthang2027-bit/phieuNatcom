@@ -162,7 +162,7 @@ async function boot() {
     S.cfg = await api('config');
     if (!S.from) { const d = new Date(); S.from = ymd(new Date(d.getFullYear(), d.getMonth() - 1, 1)); S.to = todayStr(); }
     shell();
-    await Promise.all([loadRows(), api('contacts').then(c => S.contacts = c).catch(() => {})]);
+    await Promise.all([loadRows(), api('contacts').then(c => S.contacts = c).catch(() => {}), api('khoList').then(k => S.kho = k).catch(() => {})]);
   } catch (e) { if (S.token) renderLogin(e.message); }
 }
 function navItems() {

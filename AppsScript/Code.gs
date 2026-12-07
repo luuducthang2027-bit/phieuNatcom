@@ -14,6 +14,7 @@ var CFG_DEFAULT = {
   BB_SHEET_ID: '1KAuwoJ3lGWsniNdFc46h6l88u1kKS7CROceBPDRh3C0', // Handover of asset
   BB_TAB: 'BienBan',
   BB_CONTACT_TAB: 'BenNhan',
+  BB_KHO_TAB: 'MaKho',          // danh sách kho NATCOM_ (mã + tên) trong sheet Handover
   HAN_TK: '2',        // số ngày thủ kho phải nộp phiếu
   HAN_NN: '6',        // số ngày tối đa người nhận trả phiếu
   HAN_BB: '2',        // số ngày thủ kho phải có biên bản bàn giao cho phiếu xuất
@@ -35,6 +36,14 @@ var KEEP = ['tk', 'tkBy', 'tkAt', 'nn', 'nnBy', 'nnAt', 'tkFile', 'nnFile', 'ocr
 var USER_COLS = ['user', 'ten', 'hash', 'salt', 'role', 'phone', 'lang', 'taoLuc', 'dangNhapCuoi'];
 var CONTACT_COLS = ['chiNhanh', 'ten', 'vaiTro', 'phone', 'lang', 'chinh'];
 var TZ = 'America/Port-au-Prince';
+/* Chỉ theo dõi phiếu của các kho Dumez có mã NATCOM_ (dự phòng khi không đọc được tab MaKho) */
+var KHO_DEFAULT = [
+  ['NATCOM_ROTATIONAL2', "Natcom Company' recall, Reuse warehouse Stock/Kho thu hồi, tái sử dụng Laplain"],
+  ['NATCOM_KCS', "Natcom Company's KCS, Damaged Stock"], ['NATCOM_BROKEN', "Natcom Company's Broken Stock"],
+  ['NATCOM_NEW', 'Stocks DUMEZ'], ['NATCOM_HO_TOOLS AND OFFICE_ROTATIONAL', "Stock Recall at Head Office Natcom's tool and office"],
+  ['NATCOM_TOOLS AND OFFICE', "Natcom Company's tool and office stock"], ['NATCOM_ROTATIONAL1', "Natcom Company' Reuse Stock"],
+  ['NATCOM_NOC', 'Stocks.NOC\\Kho NOC'], ['NATCOM_ROTATIONAL_NOC', "Natcom Company' recall stock for SOS"],
+  ['NATCOM_HO_TOOLS AND OFFICE', "Head Office Natcom's tool and office stock"]];
 
 /* ---------------- HTTP ---------------- */
 function doPost(e) {
@@ -61,7 +70,7 @@ var ROLE_FN = {
   list: 'xem', get: 'xem', getMany: 'xem', contacts: 'xem', config: 'xem',
   tick: 'ketoan', tickMany: 'ketoan', linkBB: 'ketoan', matchBB: 'ketoan', saveNote: 'ketoan', upload: 'ketoan', ocr: 'ketoan',
   importPhieu: 'ketoan', syncBB: 'ketoan', logRemind: 'ketoan',
-  users: 'admin', setUser: 'admin', clearAll: 'admin', resetPass: 'admin', setConfig: 'admin', syncContacts: 'admin'
+  users: 'admin', setUser: 'admin', clearAll: 'admin', pruneNonDumez: 'admin', khoList: 'xem', resetPass: 'admin', setConfig: 'admin', syncContacts: 'admin'
 };
 var RANK = { cho: 0, xem: 1, ketoan: 2, admin: 3 };
 function FN_() {
@@ -69,7 +78,7 @@ function FN_() {
     setLang: setLang_, list: list_, get: get_, getMany: getMany_, contacts: contacts_, config: config_,
     tick: tick_, tickMany: tickMany_, saveNote: saveNote_, upload: upload_, ocr: ocr_, importPhieu: importPhieu_,
     syncBB: syncBB_, logRemind: logRemind_, users: users_, setUser: setUser_, resetPass: resetPass_,
-    setConfig: setConfig_, syncContacts: syncContacts_, clearAll: clearAll_, linkBB: linkBB_, matchBB: matchBB_ };
+    setConfig: setConfig_, syncContacts: syncContacts_, clearAll: clearAll_, linkBB: linkBB_, matchBB: matchBB_, khoList: khoList_, pruneNonDumez: pruneNonDumez_ };
 }
 
 function api_(b) {
@@ -606,6 +615,44 @@ function syncContactsInner_() {
   if (!('hq|jeffrey alexander fanfan' in have)) add.push(['HQ', 'Jeffrey Alexander Fanfan', 'ThuKho', '41418888', 'ht', '1']);
   if (add.length) sh.getRange(sh.getLastRow() + 1, 1, add.length, CONTACT_COLS.length).setNumberFormat('@').setValues(add);
   return { add: add.length };
+}
+function khoList_(s) {
+  var c = CacheService.getScriptCache(), raw = c.get('khoList');
+  if (raw) return JSON.parse(raw);
+  var out = [];
+  try {
+    var cf = cfg_(), sh = SpreadsheetApp.openById(cf.BB_SHEET_ID).getSheetByName(cf.BB_KHO_TAB || 'MaKho');
+    if (sh) sh.getDataRange().getDisplayValues().slice(1).forEach(function (r) { if (/^NATCOM_/i.test(String(r[0]).trim())) out.push([String(r[0]).trim().toUpperCase(), String(r[1] || '').trim()]); });
+  } catch (e) {}
+  if (!out.length) out = KHO_DEFAULT;
+  c.put('khoList', JSON.stringify(out), 3600);
+  return out;
+}
+function normKho_(t) { return String(t || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim(); }
+function dumezCode_(name, list) {
+  var t = String(name || '').trim(), m = t.match(/^NATCOM_[A-Z0-9_ ]+?(?=\s*[·\-–]|$)/i);
+  if (m) return m[0].trim().toUpperCase();
+  var n = normKho_(t);
+  for (var i = 0; i < list.length; i++) if (normKho_(list[i][1]) === n || normKho_(list[i][0]) === n) return list[i][0];
+  return '';
+}
+/* Xóa các phiếu nhập/xuất không thuộc kho Dumez NATCOM_ (import trước khi có bộ lọc) */
+function pruneNonDumez_(s, confirm) {
+  if (String(confirm || '').trim().toUpperCase() !== 'XOA') throw new Error('Gõ XOA để xác nhận');
+  var list = khoList_(s), lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    var sh = phieuSheet_(), n = sh.getLastRow(); if (n < 2) return { removed: 0, kept: 0 };
+    var rng = sh.getRange(2, 1, n - 1, COLS.length), data = rng.getDisplayValues();
+    var keep = data.filter(function (r) {
+      if (r[C.loai] === 'X') return !!dumezCode_(r[C.khoXuat], list);
+      if (r[C.loai] === 'N') return !!dumezCode_(r[C.khoNhan], list);
+      return true;
+    });
+    rng.clearContent();
+    if (keep.length) sh.getRange(2, 1, keep.length, COLS.length).setNumberFormat('@').setValues(keep);
+    log_(s.user, 'xoaPhieuNgoaiDumez', '', (data.length - keep.length) + ' phiếu');
+    return { removed: data.length - keep.length, kept: keep.length };
+  } finally { lock.releaseLock(); }
 }
 function logRemind_(s, ten, phone, ids) {
   log_(s.user, 'nhacWhatsApp', '', ten + ' (' + phone + '): ' + (ids || []).join(', '));
