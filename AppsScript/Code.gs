@@ -64,6 +64,8 @@ function out_(o) {
 }
 
 var PUBLIC = { login: 1, register: 1, ping: 1 };
+// Khách (không đăng nhập) được xem: danh sách phiếu, chi tiết, danh bạ, cấu hình, danh sách kho
+var GUEST_FN = { me: 1, list: 1, get: 1, getMany: 1, contacts: 1, config: 1, khoList: 1 };
 var ROLE_FN = {
   // fn: vai trò tối thiểu   (xem < ketoan < admin)
   me: 'xem', logout: 'xem', changePass: 'xem', setLang: 'xem',
@@ -89,7 +91,8 @@ function api_(b) {
     if (PUBLIC[fn]) return { ok: true, data: f.apply(null, a) };
     var need = ROLE_FN[fn];
     if (!need) return { ok: false, error: 'Hàm không hợp lệ' };
-    var s = session_(b.token);
+    var s = b.token ? session_(b.token) : null;
+    if (!s && !b.token && GUEST_FN[fn]) s = { user: 'guest', ten: 'Guest', role: 'xem', lang: 'vi', guest: true };
     if (!s) return { ok: false, error: 'SESSION', msg: 'Hết phiên đăng nhập' };
     if (RANK[s.role] < RANK[need]) return { ok: false, error: 'Không có quyền' };
     return { ok: true, data: f.apply(null, [s].concat(a)) };

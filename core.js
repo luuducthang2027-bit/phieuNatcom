@@ -59,6 +59,12 @@ function ask(msg, okText) {
   });
 }
 const canEdit = () => S.me && (S.me.role === 'ketoan' || S.me.role === 'admin');
+const isGuest = () => !S.token;
+/* Khách: xem danh sách phiếu không cần đăng nhập; đăng nhập để tick, báo cáo, quản trị */
+function enterGuest(msg) {
+  S.token = ''; S.me = { user: 'guest', ten: 'Guest', role: 'xem', guest: true };
+  boot().then(() => { if (msg) toast(msg); });
+}
 
 /* ---------- API ---------- */
 async function api(fn, ...args) {
@@ -89,7 +95,7 @@ async function doLogout(silent, msg) {
   if (window.CAM && CAM.active) CAM.close();
   closeModal();
   if (tok && !silent) { try { await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: 'logout', token: tok, args: [] }) }); } catch (e) {} }
-  renderLogin(msg);
+  enterGuest(msg);
 }
 
 /* ---------- đăng nhập / đăng ký ---------- */
@@ -118,10 +124,12 @@ function renderLogin(msg, mode) {
     (reg ? '<label class="lbl" for="lp2">' + t('pass2') + '</label><input class="inp" id="lp2" type="password" autocomplete="new-password" required>' : '') +
     '<button class="btn full" type="submit">' + (reg ? t('register') : t('login')) + '</button></form>' +
     '<p style="margin-top:16px;text-align:center"><a href="#" id="sw">' + (reg ? t('haveAcc') : t('noAcc')) + '</a></p>' +
+    '<p style="margin-top:8px;text-align:center"><a href="#" id="gv">← ' + ({ vi: 'Xem không cần đăng nhập', en: 'View without signing in', ht: 'Gade san konekte' }[S.lang] || 'View without signing in') + '</a></p>' +
     '<details style="margin-top:20px;font-size:13px"><summary style="color:var(--mut)">' + t('apiUrl') + '</summary>' +
     '<input class="inp" id="lapi" style="margin-top:8px" value="' + esc(S.api) + '" placeholder="https://script.google.com/macros/s/…/exec"></details></div>';
   bindLang(root, () => renderLogin(msg, mode));
   $('#sw').onclick = (e) => { e.preventDefault(); renderLogin('', reg ? 'login' : 'register'); };
+  $('#gv').onclick = (e) => { e.preventDefault(); enterGuest(); };
   $('#lapi').onchange = (e) => { S.api = e.target.value.trim(); localStorage.setItem('pxn_api', S.api); };
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
@@ -163,21 +171,23 @@ async function boot() {
     if (!S.from) { const d = new Date(); S.from = ymd(new Date(d.getFullYear(), d.getMonth() - 1, 1)); S.to = todayStr(); }
     shell();
     await Promise.all([loadRows(), api('contacts').then(c => S.contacts = c).catch(() => {}), api('khoList').then(k => S.kho = k).catch(() => {})]);
-  } catch (e) { if (S.token) renderLogin(e.message); }
+  } catch (e) { if (S.token) renderLogin(e.message); else renderLogin(e.message); }
 }
 function navItems() {
-  return [['tick', ICON.check, t('navTick')], ['cam', ICON.cam, t('navCam')], ['pdf', ICON.pdf, t('navPdf')], ['rep', ICON.chart, t('navRep')], ['more', ICON.more, t('navMore')]];
+  if (isGuest()) return [['tick', ICON.check, t('navTick')]];
+  return [['tick', ICON.check, t('navTick')], ['cam', ICON.cam, t('navCam')], ['pdf', ICON.pdf, t('navPdf')]].concat(canEdit() ? [['rep', ICON.chart, t('navRep')]] : []).concat([['more', ICON.more, t('navMore')]]);
 }
 function shell() {
   document.documentElement.lang = S.lang;
   $('#root').innerHTML = '<div class="app"><nav class="side" aria-label="menu"><div class="brand">' + LOGO + '<div style="font-size:14px;color:var(--mut);padding:0 10px">' + t('appName') + '</div></div>' +
     navItems().map(n => '<button data-nav="' + n[0] + '">' + n[1] + n[2] + '</button>').join('') + '</nav>' +
     '<div class="main"><header class="top"><div class="row"><div class="brandrow">' + LOGO + '<span class="sep"></span><div style="min-width:0"><h1>' + t('appName') + '</h1><div class="sub"><span class="dot"></span>' + t('autosave') + '</div></div></div>' +
-    '<button class="pill" id="who">' + esc(S.me.ten || S.me.user) + '</button></div><div class="stats" id="stats"></div></header>' +
+    '<button class="pill" id="who">' + (isGuest() ? t('login') : esc(S.me.ten || S.me.user)) + '</button></div><div class="stats" id="stats"></div></header>' +
     '<main class="view" id="view"></main></div></div>' +
     '<nav class="nav" aria-label="menu">' + navItems().map(n => '<button data-nav="' + n[0] + '">' + n[1] + n[2] + '</button>').join('') + '</nav>';
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
-  $('#who').onclick = () => go('more');
+  $('#who').onclick = () => isGuest() ? renderLogin() : go('more');
+  if (!navItems().some(n => n[0] === S.view)) S.view = 'tick';
   go(S.view === 'cam' ? 'tick' : S.view);
 }
 function go(v) {
@@ -461,5 +471,5 @@ function waText(rows, which, lang, ten) {
 /* ---------- khởi chạy ---------- */
 addEventListener('DOMContentLoaded', () => {
   document.documentElement.lang = S.lang;
-  if (S.token) boot(); else renderLogin();
+  if (S.token) boot(); else enterGuest();
 });
