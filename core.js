@@ -75,7 +75,7 @@ async function api(fn, ...args) {
   } catch (e) { throw new Error('Mất kết nối mạng / Network error'); }
   const j = await r.json();
   if (!j.ok) {
-    if (j.error === 'SESSION') { doLogout(true, t('idleOut')); throw new Error(t('idleOut')); }
+    if (j.error === 'SESSION') { if (!S.token) throw new Error(t('login')); doLogout(true, t('idleOut')); throw new Error(t('idleOut')); }
     throw new Error(j.error || 'API');
   }
   return j.data;
