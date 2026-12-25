@@ -60,8 +60,10 @@ function ask(msg, okText) {
 }
 const canEdit = () => S.me && (S.me.role === 'ketoan' || S.me.role === 'admin');
 const isGuest = () => !S.token;
-/* Khách: xem danh sách phiếu không cần đăng nhập; đăng nhập để tick, báo cáo, quản trị */
+/* Khách = người đã đăng nhập trang chủ AssetHome: xem danh sách phiếu; đăng nhập để tick, báo cáo, quản trị */
+function portalToken() { try { const s = JSON.parse(localStorage.getItem('qlts_session') || sessionStorage.getItem('qlts_session') || 'null'); return (s && s.token) || ''; } catch (e) { return ''; } }
 function enterGuest(msg) {
+  if (!portalToken()) { S.token = ''; S.me = null; renderLogin(msg); return; } // chưa đăng nhập trang chủ: phải đăng nhập mới xem được
   S.token = ''; S.me = { user: 'guest', ten: 'Guest', role: 'xem', guest: true };
   boot().then(() => { if (msg) toast(msg); });
 }
@@ -71,7 +73,7 @@ async function api(fn, ...args) {
   if (!S.api) throw new Error(t('apiMissing'));
   let r;
   try {
-    r = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, token: S.token, args }) });
+    r = await fetch(S.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, token: S.token, pt: S.token ? '' : portalToken(), args }) });
   } catch (e) { throw new Error('Mất kết nối mạng / Network error'); }
   const j = await r.json();
   if (!j.ok) {
@@ -124,12 +126,12 @@ function renderLogin(msg, mode) {
     (reg ? '<label class="lbl" for="lp2">' + t('pass2') + '</label><input class="inp" id="lp2" type="password" autocomplete="new-password" required>' : '') +
     '<button class="btn full" type="submit">' + (reg ? t('register') : t('login')) + '</button></form>' +
     '<p style="margin-top:16px;text-align:center"><a href="#" id="sw">' + (reg ? t('haveAcc') : t('noAcc')) + '</a></p>' +
-    '<p style="margin-top:8px;text-align:center"><a href="#" id="gv">← ' + ({ vi: 'Xem không cần đăng nhập', en: 'View without signing in', ht: 'Gade san konekte' }[S.lang] || 'View without signing in') + '</a></p>' +
+    '<p style="margin-top:8px;text-align:center"><a href="/assethome/" id="gv">← ' + ({ vi: 'Đăng nhập trang chủ AssetHome để xem', en: 'Sign in on AssetHome to view', ht: 'Konekte sou AssetHome pou gade' }[S.lang] || 'Sign in on AssetHome to view') + '</a></p>' +
     '<details style="margin-top:20px;font-size:13px"><summary style="color:var(--mut)">' + t('apiUrl') + '</summary>' +
     '<input class="inp" id="lapi" style="margin-top:8px" value="' + esc(S.api) + '" placeholder="https://script.google.com/macros/s/…/exec"></details></div>';
   bindLang(root, () => renderLogin(msg, mode));
   $('#sw').onclick = (e) => { e.preventDefault(); renderLogin('', reg ? 'login' : 'register'); };
-  $('#gv').onclick = (e) => { e.preventDefault(); enterGuest(); };
+  $('#gv').onclick = (e) => { if (portalToken()) { e.preventDefault(); enterGuest(); } else { try { sessionStorage.setItem('qlts_back', location.pathname); } catch (x) {} } };
   $('#lapi').onchange = (e) => { S.api = e.target.value.trim(); localStorage.setItem('pxn_api', S.api); };
   $('#lf').onsubmit = async (e) => {
     e.preventDefault();
