@@ -64,7 +64,7 @@ function out_(o) {
 }
 
 var PUBLIC = { login: 1, register: 1, ping: 1 };
-// Khách (không đăng nhập) được xem: danh sách phiếu, chi tiết, danh bạ, cấu hình, danh sách kho
+// Người đã đăng nhập trang chủ AssetHome (chưa có tài khoản riêng của tool) được xem: danh sách phiếu, chi tiết, danh bạ, cấu hình, danh sách kho
 var GUEST_FN = { me: 1, list: 1, get: 1, getMany: 1, contacts: 1, config: 1, khoList: 1 };
 var ROLE_FN = {
   // fn: vai trò tối thiểu   (xem < ketoan < admin)
@@ -92,7 +92,7 @@ function api_(b) {
     var need = ROLE_FN[fn];
     if (!need) return { ok: false, error: 'Hàm không hợp lệ' };
     var s = b.token ? session_(b.token) : null;
-    if (!s && !b.token && GUEST_FN[fn]) s = { user: 'guest', ten: 'Guest', role: 'xem', lang: 'vi', guest: true };
+    if (!s && !b.token && GUEST_FN[fn] && qlts_(b.pt, 'phieu')) s = { user: 'guest', ten: 'Guest', role: 'xem', lang: 'vi', guest: true };
     if (!s) return { ok: false, error: 'SESSION', msg: 'Hết phiên đăng nhập' };
     if (RANK[s.role] < RANK[need]) return { ok: false, error: 'Không có quyền' };
     return { ok: true, data: f.apply(null, [s].concat(a)) };
@@ -203,6 +203,8 @@ function session_(token) {
   var c = CacheService.getScriptCache(), raw = c.get('s_' + token);
   if (!raw) return null;
   var s = JSON.parse(raw);
+  // admin vừa khóa, đổi quyền hoặc đặt lại mật khẩu: phiên cũ hết hiệu lực ngay
+  if (Number(props_().getProperty('RV_' + s.user) || 0) > (s.t0 || 0)) { c.remove('s_' + token); return null; }
   c.put('s_' + token, raw, idleSec_() + 30); // gia hạn khi còn thao tác
   s.token = token;
   return s;
@@ -218,12 +220,12 @@ function login_(user, pass) {
   if (f.v[4] === 'cho') throw new Error('Tài khoản đang chờ admin cấp quyền');
   if (f.v[4] === 'khoa') throw new Error('Tài khoản đã bị khóa');
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
-  var s = { user: f.v[0], ten: f.v[1], role: f.v[4], lang: f.v[6] || 'vi' };
+  var s = { user: f.v[0], ten: f.v[1], role: f.v[4], lang: f.v[6] || 'vi', t0: Date.now() };
   CacheService.getScriptCache().put('s_' + token, JSON.stringify(s), idleSec_() + 30);
   f.sh.getRange(f.row, 9).setValue(now_());
   log_(s.user, 'dangNhap');
   s.token = token; s.idleMin = +cfg_().IDLE_MIN || 5;
-  s.mustChange = (s.user === 'admin' && hash_('Natcom 2027@', f.v[3]) === f.v[2]);
+  s.mustChange = hash_(String(pass || ''), 'khoitao') === '9fa8e20b6fcb5f5a33ec1efc69eccfbb2f8c00ccb585cefebc480d57101289bf'; // còn dùng mật khẩu khởi tạo cũ thì bắt đổi
   return s;
 }
 function register_(user, ten, pass, phone, lang) {
@@ -267,14 +269,17 @@ function setUser_(s, user, role, ten, phone) {
   f.sh.getRange(f.row, 5).setValue(role);
   if (ten != null) f.sh.getRange(f.row, 2).setValue(ten);
   if (phone != null) f.sh.getRange(f.row, 6).setValue(phone);
+  revoke_(f.v[0]);
   log_(s.user, 'phanQuyen', '', user + ' -> ' + role);
   return true;
 }
+function revoke_(user) { props_().setProperty('RV_' + user, String(Date.now())); }
 function resetPass_(s, user, newP) {
   if (String(newP || '').length < 6) throw new Error('Mật khẩu tối thiểu 6 ký tự');
   var f = findUser_(user); if (!f) throw new Error('Không tìm thấy người dùng');
   var salt = Utilities.getUuid();
   f.sh.getRange(f.row, 3, 1, 2).setValues([[hash_(newP, salt), salt]]);
+  revoke_(f.v[0]);
   log_(s.user, 'datLaiMatKhau', '', user);
   return true;
 }
@@ -317,12 +322,26 @@ function list_(s, from, to, ids) {
   if (s.guest) outRows.forEach(function (r) { r[C.tkPhone] = ''; r[C.nnPhone] = ''; }); // khách không thấy số điện thoại
   return { cols: COLS.slice(0, COLS.length - 1), rows: outRows, t: now_() };
 }
+/* Hàng hóa của phiếu: JSON; phiếu quá dài (giới hạn 50.000 ký tự/ô) thì nén gzip, không cắt nữa */
+function hangOut_(a) {
+  var j = JSON.stringify(a); if (j.length <= 45000) return j;
+  for (var n = a.length; n > 0; n = Math.floor(n * 0.8)) {
+    var z = 'gz:' + Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(a.slice(0, n)), 'text/plain', 'h')).getBytes());
+    if (z.length <= 49000) return z;
+  }
+  return '[]';
+}
+function hangIn_(v) {
+  v = String(v || '');
+  if (v.indexOf('gz:') === 0) v = Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(v.slice(3)), 'application/x-gzip')).getDataAsString('UTF-8');
+  return JSON.parse(v || '[]');
+}
 function getMany_(s, ids) { return list_(s, null, null, ids || []); }
 function get_(s, id) {
   var v = allRows_();
   for (var i = 0; i < v.length; i++) if (v[i][0] === id) {
     var o = rowObj_(v[i], true);
-    try { o.hang = JSON.parse(o.hang || '[]'); } catch (e) { o.hang = []; }
+    try { o.hang = hangIn_(o.hang); } catch (e) { o.hang = []; }
     if (s.guest) { o.tkPhone = ''; o.nnPhone = ''; }
     return o;
   }
@@ -346,8 +365,8 @@ function importPhieu_(s, list, nguon) {
     var add = 0, upd = 0, t = now_();
     (list || []).forEach(function (p) {
       if (!p || !p.id) return;
-      var hang = JSON.stringify(p.hang || []);
-      if (hang.length > 45000) hang = hang.slice(0, 45000);
+      var hang;
+      hang = hangOut_(p.hang || []);
       var canNN = p.canNN != null ? (p.canNN ? '1' : '0') : (cfg['CAN_NN_' + p.loai] === '1' ? '1' : '0');
       var vals = { id: p.id, loai: p.loai, ngay: p.ngay, khoXuat: p.khoXuat || '', khoNhan: p.khoNhan || '',
         cnTK: p.cnTK || '', cnNN: p.cnNN || '', nguoiNhan: p.nguoiNhan || '', nguoiTao: p.nguoiTao || '',
@@ -484,7 +503,7 @@ function matchBBInner_(sh, data) {
   var bbs = [], byDc = {};
   data.forEach(function (r) {
     if (r[C.loai] !== 'B') return;
-    var codes = {}; try { JSON.parse(r[C.hang] || '[]').forEach(function (h) { if (h[0]) codes[String(h[0]).trim()] = 1; }); } catch (e) {}
+    var codes = {}; try { hangIn_(r[C.hang]).forEach(function (h) { if (h[0]) codes[String(h[0]).trim()] = 1; }); } catch (e) {}
     var b = { id: r[0], day: dayNum_(r[C.ngay]), cn: r[C.cnNN], codes: codes };
     bbs.push(b);
     dcNums_(r[C.dc]).forEach(function (d) { (byDc[d] = byDc[d] || []).push(b.id); });
@@ -500,7 +519,7 @@ function matchBBInner_(sh, data) {
     var hit = {}; dcNums_(r[C.dc]).forEach(function (d) { (byDc[d] || []).forEach(function (id) { hit[id] = 1; }); });
     var ids = Object.keys(hit);
     if (ids.length) { r[C.bb] = ids.join(', '); r[C.bbMode] = 'dc'; if (mode !== 'dc') { r[C.bbBy] = 'auto'; r[C.bbAt] = t; } st.dc++; return; }
-    var codes = []; try { JSON.parse(r[C.hang] || '[]').forEach(function (h) { if (h[0]) codes.push(String(h[0]).trim()); }); } catch (e) {}
+    var codes = []; try { hangIn_(r[C.hang]).forEach(function (h) { if (h[0]) codes.push(String(h[0]).trim()); }); } catch (e) {}
     var day = dayNum_(r[C.ngay]), best = null, bestS = 0;
     if (codes.length) bbs.forEach(function (b) {
       if (b.day < day - 2 || b.day > day + 15) return;
@@ -659,8 +678,8 @@ function pruneNonDumez_(s, confirm) {
       if (r[C.loai] === 'N') return !!dumezCode_(r[C.khoNhan], list);
       return true;
     });
-    rng.clearContent();
-    if (keep.length) sh.getRange(2, 1, keep.length, COLS.length).setNumberFormat('@').setValues(keep);
+    if (keep.length) { sh.getRange(2, 1, keep.length, COLS.length).setNumberFormat('@').setValues(keep); SpreadsheetApp.flush(); }
+    if (keep.length < data.length) sh.getRange(keep.length + 2, 1, data.length - keep.length, COLS.length).clearContent();
     log_(s.user, 'xoaPhieuNgoaiDumez', '', (data.length - keep.length) + ' phiếu');
     return { removed: data.length - keep.length, kept: keep.length };
   } finally { lock.releaseLock(); }
@@ -690,5 +709,26 @@ function clearAll_(s, confirm, withFiles) {
 function caiDatLanDau() {
   ensureSetup_();
   Logger.log('Sheet dữ liệu: ' + ss_().getUrl());
-  Logger.log('Đăng nhập: admin / Natcom 2027@');
+}
+
+/* ===== Kiểm tra phiên đăng nhập trang chủ AssetHome (24/12/2026) =====
+   Tool chỉ trả dữ liệu cho người đã đăng nhập trang chủ và được cấp quyền tool này.
+   Đọc thẳng Google Sheet "Home Web" (cùng tài khoản chủ), không cần khóa bí mật trong mã. */
+var QLTS_HOME = '1pU9gkyYcVsawNL8U0Ck2kvjwCp6wwWr9C7cMMxWSodM';
+function qlts_(token, app) {
+  token = String(token || '');
+  if (token.length < 40 || token.length > 120) return null;
+  var c = CacheService.getScriptCache(), k = 'ql_' + token, raw = c.get(k), u = null;
+  if (raw) u = JSON.parse(raw);
+  else {
+    var ss = SpreadsheetApp.openById(QLTS_HOME), s = ss.getSheetByName('Sessions').getDataRange().getValues(), name = '';
+    for (var i = 1; i < s.length; i++) if (s[i][0] === token && new Date(s[i][3]) > new Date()) { name = String(s[i][1]).toLowerCase(); break; }
+    if (!name) return null;
+    ss.getSheetByName('Users').getDataRange().getValues().slice(1).forEach(function (r) {
+      if (String(r[0]).toLowerCase() === name && !(r[7] === false || String(r[7]).toUpperCase() === 'FALSE')) u = { user: name, name: String(r[3] || name), role: String(r[4]), apps: String(r[5] || ''), canImport: r[6] === true || String(r[6]).toUpperCase() === 'TRUE' };
+    });
+    if (!u) return null;
+    c.put(k, JSON.stringify(u), 300);
+  }
+  return u.role === 'admin' || u.apps === '*' || u.apps.split(',').indexOf(app) >= 0 ? u : null;
 }

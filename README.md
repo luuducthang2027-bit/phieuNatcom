@@ -23,7 +23,7 @@
 3. Vào Settings, chọn Pages, chọn nhánh **main** thư mục **/(root)**. Link app sẽ có dạng `https://luuducthang2027-bit.github.io/phieuNatcom/`.
 
 ### 3. Đăng nhập lần đầu
-- Tài khoản: **admin**, mật khẩu: **Natcom 2027@**. Tool sẽ bắt đổi mật khẩu ngay.
+- Tài khoản: **admin**. Mật khẩu lần đầu do máy chủ sinh ngẫu nhiên, xem ở Nhật ký thực thi của Apps Script.
 - Nhân viên tự bấm **Đăng ký**. Admin vào tab **Thêm → Người dùng & phân quyền** để chọn quyền cho từng người:
   - Kế toán: được tích, import, chụp ảnh.
   - Chỉ xem.
