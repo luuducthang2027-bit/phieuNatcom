@@ -6,7 +6,7 @@
      - Who has access: Anyone
    Dữ liệu tự lưu trong Google Sheet "Phiếu xuất nhập - Dữ liệu"
    (tự tạo trong thư mục Drive ảnh phiếu ở lần chạy đầu).
-   Đăng nhập admin lần đầu: admin / Natcom 2027@  (nên đổi ngay).
+   Mật khẩu admin lần đầu được sinh ngẫu nhiên, xem ở Nhật ký thực thi khi chạy ensureSetup_ lần đầu.
    ============================================================ */
 
 var CFG_DEFAULT = {
@@ -140,7 +140,9 @@ function ensureSetup_() {
     var us = sheet_('Users', USER_COLS);
     if (us.getLastRow() < 2) {
       var salt = Utilities.getUuid();
-      us.appendRow(['admin', 'Admin', hash_('Natcom 2027@', salt), salt, 'admin', '', 'vi', now_(), '']);
+      var first = 'Nc' + Utilities.getUuid().replace(/-/g, '').slice(0, 14);
+      us.appendRow(['admin', 'Admin', hash_(first, salt), salt, 'admin', '', 'vi', now_(), '']);
+      Logger.log('Mật khẩu admin lần đầu: ' + first);
     }
     var cf = sheet_('Config', ['key', 'value', 'ghiChu']);
     if (cf.getLastRow() < 2) {
@@ -207,8 +209,12 @@ function session_(token) {
 }
 function ping_() { return { ok: true, t: now_() }; }
 function login_(user, pass) {
+  // Sai 5 lần thì khóa đăng nhập tài khoản đó 15 phút
+  var fc = CacheService.getScriptCache(), fk = 'f_' + String(user || '').trim().toLowerCase().slice(0, 40), fails = Number(fc.get(fk) || 0);
+  if (fails >= 5) throw new Error('Sai quá 5 lần, thử lại sau 15 phút');
   var f = findUser_(user);
-  if (!f || hash_(String(pass || ''), f.v[3]) !== f.v[2]) throw new Error('Sai tên đăng nhập hoặc mật khẩu');
+  if (!f || hash_(String(pass || ''), f.v[3]) !== f.v[2]) { fc.put(fk, String(fails + 1), 900); throw new Error('Sai tên đăng nhập hoặc mật khẩu'); }
+  fc.remove(fk);
   if (f.v[4] === 'cho') throw new Error('Tài khoản đang chờ admin cấp quyền');
   if (f.v[4] === 'khoa') throw new Error('Tài khoản đã bị khóa');
   var token = Utilities.getUuid() + Utilities.getUuid().slice(0, 8);
@@ -308,6 +314,7 @@ function list_(s, from, to, ids) {
     else if ((from && r[C.ngay] < from) || (to && r[C.ngay] > to)) continue;
     outRows.push(r.slice(0, COLS.length - 1)); // bỏ cột hàng hóa cho nhẹ
   }
+  if (s.guest) outRows.forEach(function (r) { r[C.tkPhone] = ''; r[C.nnPhone] = ''; }); // khách không thấy số điện thoại
   return { cols: COLS.slice(0, COLS.length - 1), rows: outRows, t: now_() };
 }
 function getMany_(s, ids) { return list_(s, null, null, ids || []); }
@@ -316,6 +323,7 @@ function get_(s, id) {
   for (var i = 0; i < v.length; i++) if (v[i][0] === id) {
     var o = rowObj_(v[i], true);
     try { o.hang = JSON.parse(o.hang || '[]'); } catch (e) { o.hang = []; }
+    if (s.guest) { o.tkPhone = ''; o.nnPhone = ''; }
     return o;
   }
   throw new Error('Không tìm thấy phiếu ' + id);
@@ -594,7 +602,7 @@ function branchOf_(t) {
 /* ---------------- Danh bạ (WhatsApp) ---------------- */
 function contacts_(s) {
   return rows_(sheet_('DanhBa', CONTACT_COLS), CONTACT_COLS.length).map(function (r) {
-    return { chiNhanh: r[0], ten: r[1], vaiTro: r[2], phone: r[3], lang: r[4] || 'ht', chinh: r[5] === '1' };
+    return { chiNhanh: r[0], ten: r[1], vaiTro: r[2], phone: s.guest ? '' : r[3], lang: r[4] || 'ht', chinh: r[5] === '1' };
   });
 }
 function syncContacts_(s) { return syncContactsInner_(); }
